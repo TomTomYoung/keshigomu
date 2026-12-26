@@ -1,0 +1,279 @@
+// Playwright drives the offline bundle. Step the actual fixed timestep loop
+// between inputs so checks don't depend on a particular GPU's frame rate.
+const { chromium } = require('playwright'),
+  assert = require('node:assert/strict');
+const { pathToFileURL } = require('node:url'),
+  path = require('node:path');
+const url = pathToFileURL(path.resolve(process.argv[2] || 'Keshigomu-3D.html')).href;
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || undefined,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+  });
+  try {
+    const page = await browser.newPage({
+      offline: true,
+      viewport: { width: 1152, height: 720 },
+      hasTouch: true
+    });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      const raf = requestAnimationFrame;
+      window.requestAnimationFrame = (f) => (f.name === 'frame' ? 0 : raf(f));
+    });
+    await page.goto(url);
+    await page.waitForFunction(() => document.querySelector('#loading').hidden, null, {
+      polling: 100,
+      timeout: 18000
+    });
+    const run = (f) => page.evaluate(f);
+    await run(() => frame(0));
+    await page.mouse.move(576, 360);
+    await run(() => {
+      window.pathLength = 0;
+      let a = [576, 360];
+      window.addEventListener('pointermove', (e) => {
+        pathLength += Math.hypot(e.clientX - a[0], e.clientY - a[1]);
+        a = [e.clientX, e.clientY];
+      });
+    });
+    await page.mouse.down();
+    await page.mouse.move(396, 351, { steps: 4 });
+    await page.mouse.up();
+    console.log('First shot, CSS px', await run(() => pathLength));
+    const initial = await run(() => {
+      while (phase === 'moving') step();
+      return [winner, phase, live(0).length, live(1).length];
+    });
+    assert.deepEqual(initial, [0, 'done', 1, 0]);
+    const log = await run(() => {
+      const report = {},
+        check = (v, k) => {
+          if (!v) throw Error(k);
+        };
+      function fire(power = 0.98) {
+        const d = pos(live(1)[0]).sub(pos(chosen));
+        d.y = 0;
+        shoot(chosen, d.normalize(), power);
+      }
+      function settle() {
+        let k = 0;
+        while (phase === 'moving' && k < 920) {
+          step();
+          k++;
+        }
+        check(k < 920 && pieces.every((o) => o.out || Number.isFinite(pos(o).length())), 'settle ' + cfg.map);
+      }
+      for (const map of maps) {
+        cfg.map = map.id;
+        start();
+        fire();
+        settle();
+      }
+      report.maps = maps.length;
+      cfg.map = 0;
+      cfg.ai = 2;
+      start();
+      fire(0.41);
+      settle();
+      check(active === 1, 'CPU turn');
+      cpu();
+      settle();
+      check(phase === 'done' || active === 0, 'CPU returned control');
+      for (const ability of ['pen', 'dash', 'bolt']) {
+        start();
+        skill = ability;
+        clicks = 3;
+        fire(0.58);
+        check(used[0].has(ability), 'item consumed ' + ability);
+        settle();
+      }
+      for (const ability of ['ruler', 'tape', 'oil', 'carve']) {
+        start();
+        skill = ability;
+        const s = V(0, 0, 2.25),
+          end = screen(V(0.9, 0, 2.25));
+        placeTool({ start: s, b: end, path: [s] });
+        check(phase === 'moving' && used[0].has(ability), 'placed ' + ability);
+        settle();
+      }
+      cfg.n = 2;
+      cfg.ids = [
+        [0, 116],
+        [84, 159]
+      ];
+      cfg.goal = 2;
+      cfg.rule = 'chief';
+      start();
+      remove(live(1)[0]);
+      begin();
+      settle();
+      check(winner === 0 && points[0] === 1, 'chief');
+      cfg.rule = 'first';
+      start();
+      remove(live(0)[1]);
+      begin();
+      settle();
+      check(winner === 1, 'first out');
+      cfg.n = 1;
+      cfg.goal = 1;
+      cfg.rule = 'all';
+      cfg.ids = [[0], [0]];
+
+      for (const p of Roster.list) {
+        const o = spawn({ x: 0, z: 0, p, side: 0 });
+        check(o.b.mass() > 0, p.name);
+        remove(o);
+      }
+      report.players = Roster.list.length;
+      cfg.map = 0;
+      cfg.ai = 0;
+      cfg.ids = [[0], [11]];
+      start();
+      const tofu = live(1)[0];
+      fire();
+      settle();
+      report.tofu = [tofu.cells.length, pieces.filter((o) => o.kind === 'crumb').length];
+      check(report.tofu[1] && report.tofu[0] + report.tofu[1] === 9, 'tofu');
+      for (const id of [84, 116]) {
+        cfg.ids = [[id], [0]];
+        start();
+        const o = chosen,
+          w = o.cols[0].radius();
+        fire();
+        for (let i = 0; i < 9; i++) step();
+        check(o.cols[0].radius() > w, 'deformation ' + id);
+        report[id] = o.cols[0].radius() / w;
+      }
+      cfg.ids = [[0], [0]];
+      cfg.map = 6;
+      start();
+      fire(0.69);
+      settle();
+      check(live(0).length === 0, 'dropped through hole');
+      start();
+      skill = 'jump';
+      fire(0.69);
+      let high = 0;
+      while (phase === 'moving') {
+        step();
+        if (!chosen.out) high = Math.max(high, pos(chosen).y);
+      }
+      report.jump = high;
+      check(high > 1.45 && live(0).length === 1, 'jump over hole');
+      cfg.map = 18;
+      for (const power of [0.72, 1]) {
+        start();
+        const rider = chosen;
+        fire(power);
+        let peak = 0;
+        while (phase === 'moving') {
+          step();
+          if (!rider.out) peak = Math.max(peak, pos(rider).y);
+        }
+        check(power === 1 ? !rider.out && peak > 1.8 && pos(rider).x > 2 : rider.out, 'ramp ' + power);
+        report['ramp' + power] = peak;
+      }
+      cfg.map = 0;
+      start();
+      const a = chosen;
+      const q = zone('fire', pos(a).x, pos(a).z, 1);
+      surface(a);
+      check(a.fire > 0 && a.life < 1, 'burning');
+      zone('water', pos(a).x, pos(a).z, 1);
+      surface(a);
+      check(a.fire === 0 && a.wet > 0 && a.lastF < a.friction, 'wet');
+      const r = zone('oil', q.x + 1, q.z, 0.65);
+      begin();
+      for (let i = 0; i < 14; i++) step();
+      check(r.flame > 0, 'oil');
+      for (const fixed of [false, true]) {
+        start();
+        const stick = spawn({ x: 0, z: 0, kind: 'ruler', w: 3.6, d: 0.51, fixed, yaw: 1.12 });
+        fire();
+        settle();
+        check(
+          fixed ? pos(stick).length() < 0.2 : stick.out || pos(stick).length() > 1,
+          'loose or pinned ruler ' + fixed
+        );
+      }
+      cfg.ids = [[178], [178]];
+      for (const sign of [1, -1]) {
+        start();
+        const a = chosen,
+          b = live(1)[0];
+        a.b.setTranslation(V(-1.5, 0.24, 0), true);
+        b.b.setTranslation(V(1.5, 0.24, 0), true);
+        a.b.setRotation(turnQ(0), true);
+        b.b.setRotation(turnQ(sign === 1 ? 0 : PI), true);
+        magnetic();
+        check(sign * a.b.linvel().x > 0, 'pole ' + sign);
+      }
+      cfg.map = 7;
+      start();
+      holes.push({ x: 0, z: 0, r: 1.4 });
+      makeTable();
+      fire();
+      settle();
+      cfg.map = 1;
+      cfg.scale = 12;
+      cfg.n = 4;
+      cfg.ids = [
+        [0, 116, 159, 84],
+        [0, 11, 178, 173]
+      ];
+      start();
+      fire();
+      settle();
+      cfg.scale = 1;
+      cfg.map = 17;
+      cfg.n = 1;
+      start();
+      return report;
+    });
+    console.log('Physics', log);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await run(() => {
+      sizeView();
+      resetCamera();
+      frame(16);
+    });
+    await page.locator('#camera').tap();
+    assert.equal(await run(() => over), true);
+    await page.locator('#camera').tap();
+    assert.equal(await run(() => pitch < 0.54), true);
+    await page.locator('#camera').tap();
+    await page.locator('[data-mode=spin]').tap();
+    const cdp = await page.context().newCDPSession(page);
+    const pts = await run(() =>
+      [-1, 1].map((i) => ({ ...screen(pos(chosen).add(V(i * 0.75, 0.285, 0))), id: i + 2 }))
+    );
+    const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await touch('touchStart', pts);
+    const moved = pts.map((p) => ({ ...p, x: p.x + 73 }));
+    await touch('touchMove', moved);
+    assert.equal(await run(() => pointers.size), 2);
+    await touch('touchEnd', [moved[1]]);
+    await touch('touchEnd', []);
+    const omega = await run(() => Math.abs(chosen.b.angvel().y));
+    console.log('Two-finger spin', omega);
+    assert.ok(omega > 1);
+    await run(() => {
+      start();
+      frame(44);
+    });
+    await page.locator('#setup').tap();
+    await page.locator('#count').selectOption('4');
+    await page.locator('#arena').selectOption('14');
+    await page.locator('#options .play').tap();
+    assert.deepEqual(await run(() => [live(0).length, live(1).length, desk.id]), [4, 4, 14]);
+    assert.deepEqual(errors, []);
+    console.log('OK');
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
