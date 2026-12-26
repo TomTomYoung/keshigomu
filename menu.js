@@ -29,7 +29,10 @@ const Menu=(()=>{
       if(!el.offsetWidth)return;
       const c=el.getContext('2d'),id=Number(el.dataset.pic);
       c.clearRect(0,0,120,120);
-      if(id)Extras.food(c,id,60,60,120,120);
+      if(Curd.level(id)){
+        c.save();c.translate(60,60);c.scale(.78,.78);c.rotate(-.19);
+        TofuArt.draw(c,Curd.init({...Roster.list[id]}),-.19);c.restore();
+      }else if(id)Extras.food(c,id,60,60,120,120);
       else c.drawImage(rubbers[el.dataset.side],0,26,120,68);
     });
   }
@@ -50,6 +53,8 @@ const Menu=(()=>{
   function match(){
     mark('players',form.mode);mark('levels',form.level);mark('sizes',form.size);mark('goals',form.goal);
     for(const b of $('levels').children)b.disabled=form.mode==='local';
+    const blue=form.sides[0][0],red=form.sides[1][0];
+    mark('duel',form.size>1?'':blue===11&&red===12?'tofu':!blue&&!red?'rubber':'');
     const s=Arenas[form.arena];
     const win={all:'全滅戦',first:'先落とし',captain:'大将戦'}[form.win];
     const tech=form.allowed.filter(key=>preset.tech.includes(key)).length;
@@ -59,6 +64,11 @@ const Menu=(()=>{
          ids.slice(0,form.size).map(id=>icon(id,i)).join('')+'</button>').join('');
     Extras.preview($('summary').querySelector('canvas'),s.id);paintIcons();
   }
+  buttons('duel',v=>{
+    form.size=1;slot=0;
+    form.sides[0][0]=v==='tofu'?11:0;form.sides[1][0]=v==='tofu'?12:0;
+    match();
+  });
   $('ruleSummary').onclick=()=>tab('laws');
   buttons('summary',(v,b,e)=>{
     if(v==='arenas')tab('arenas');
@@ -85,6 +95,10 @@ const Menu=(()=>{
     const p=Roster.list[form.sides[side][slot]];
     $('stats').innerHTML='<strong>'+['青','赤'][side]+(slot+1)+'　'+p.name+'</strong>'+
       '<span>重さ '+p.mass.toFixed(2)+'</span><span>反発 '+Math.round(100*p.bounce)+'</span><span>滑り '+Math.round(100/p.drag)+'</span>';
+    if(Curd.level(p.id)){
+      const [hard]=Curd.level(p.id);
+      $('stats').firstElementChild.textContent+='　'+(hard<.36?'やわらかく欠けやすい':hard>.61?'硬く崩れにくい':'適度な弾力');
+    }
     mark('entries',p.id);paintIcons();
   }
   function entries(){

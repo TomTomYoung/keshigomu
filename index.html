@@ -56,6 +56,7 @@
   <h2 id="heading"></h2>
   <section id="rules" hidden>
     <p id="currentRules"></p>
+    <p id="curdRule"><b>豆腐は当たった場所から欠けます。</b> 最大の塊を引き続き操作できます。残った割合が小さいほど軽くなります。切れ端にもぶつかります。</p>
     <p>青と赤で一手ずつ交代。自分の駒を選び、飛ばす方向の<b>逆に引っぱって離す</b>と発射。長く引くほど強く飛びます。机の空き場所でも引けます。引き始めに戻すとキャンセル。</p>
     <p>駒の中心が机の外に出るか、穴に入ると落下。味方にも当たります。同じ一手で両軍が敗北条件を満たすと引き分け。次の一本は先攻を交代します。</p>
     <p>左下の「対戦設定」で対戦場や選手を変更。「ルール」で許可した技と道具は、右下から<b>各軍が一本につき各1回</b>使えます。</p>
@@ -66,6 +67,7 @@
     <div id="pages">
       <div id="match">
         <div id="summary"></div>
+        <div id="duel" class="switches"><button value="tofu">絹ごし 対 木綿</button><button value="rubber">消しゴム同士</button></div>
         <button id="ruleSummary"></button>
         <div class="line"><b>先取本数</b><div class="switches" id="goals"><button value="1">1本</button><button value="2">2本</button><button value="3">3本</button></div></div>
         <div class="line"><b>チーム人数</b><div class="switches" id="sizes"><button value="1">1対1</button><button value="2">2対2</button><button value="3">3対3</button><button value="4">4対4</button></div></div>
@@ -107,9 +109,11 @@
 </dialog>
 <script src="roster.js"></script>
 <script src="arenas.js"></script>
+<script src="curd.js"></script>
 <script src="physics.js"></script>
 <script src="art.js"></script>
 <script src="extras.js"></script>
+<script src="tofu.js"></script>
 <script src="menu.js"></script>
 <script src="game.js"></script>
 </body>

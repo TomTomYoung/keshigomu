@@ -48,6 +48,7 @@ function noise(seconds,peak,cutoff){
 }
 function name(i){return mode==='local'?['1P','2P'][i]:['あなた','CPU'][i];}
 let config=Physics.defaults(),world,view,pair,score,round,turn,selected,phase,elapsed;
+if(location.hash!=='#eraser')config.sides=[[11,0,116,84],[12,2,111,53]];
 let aim,pointer,cpuPlan,skill,placing,placed,notice='';
 let trails,dust,shake,freeze,fraction,lastHit,winner;
 let time=0;
@@ -129,6 +130,11 @@ function hint(){
     else if(deploy())text=Skills[key][0]+'を空き場所に置いて交代';
     else if(key==='pen')text='ノックで加速！ 引っぱって発射';
     else if(skill)text=Skills[key][0]+'！ 引っぱって発射';
+    else if(p.curd){
+      const tag=(turn?'赤':'青')+(config.size>1?String(p.slot+1):'');
+      const amount=Curd.percent(p);
+      text=tag+' '+p.name+(amount<100?'　残り '+amount+'%':'')+'　引っぱって弾こう';
+    }
     else if(config.size>1)text=(turn?'赤':'青')+String(p.slot+1)+' '+p.name+'　自軍の駒を選んで弾こう';
     else if(p.id!==0)text=(turn?'赤':'青')+'の'+p.name+'を引っぱって発射';
     else text=(mode==='local'?name(turn)+' の番！':'青い消しゴムを')+'<em>引っぱって</em>、はなそう！';
@@ -186,18 +192,23 @@ function settle(){
   effect(winner==='draw'?350:650,winner==='draw'?140:1250,.26,.09,true);
   setPhase('point');
 }
-function hit({x,y},speed){
+function hit({x,y,food,broken},speed){
   if(time-lastHit<.06) return;
   lastHit=time;
   const intensity=Math.min(1,speed/1200);
-  effect(290,62,.16,.22*intensity,true);noise(.13,.7*intensity,4600);
+  if(food){
+    effect(183,46,.13,.27*intensity);noise(.19,.74*intensity,broken?1540:860);
+    if(broken)effect(460,110,.23,.13,true);
+  }else{
+    effect(290,62,.16,.22*intensity,true);noise(.13,.7*intensity,4600);
+  }
   if(reduce.matches) return;
   shake=intensity*5;freeze=.043*intensity;
-  const count=8+Math.floor(intensity*16);
+  const count=(broken?21:6)+Math.floor(intensity*15);
   for(let i=0;i<count;i++){
     const a=Math.random()*Math.PI*2, speed=60+Math.random()*470;
     dust.push({x,y,dx:speed*Math.cos(a),dy:speed*Math.sin(a),age:0,
-       life:.17+Math.random()*.35,color:['#fff7c8','#ffffff','#ffb12c'][i%3],size:2+Math.random()*4});
+       life:.17+Math.random()*.35,color:food?['#fffdf4','#faf2df','#fffffb'][i%3]:['#fff7c8','#ffffff','#ffb12c'][i%3],size:2+Math.random()*4});
   }
 }
 function fall(p){
@@ -253,6 +264,11 @@ function paintObject(b){
   Extras.fixture(ctx,{...b,...pos,a:angleOnScreen(b.a)});
 }
 function piece(p,i){
+  if(p.curd&&aim&&i===selected&&!deploy()&&pickKey()!=='bolt'){
+    p=Curd.copy(p);
+    if(pickKey()==='stick')Curd.squeeze(p,aim.power,aim.spot);
+    else Curd.pullBack(p,aim.angle,aim.power);
+  }
   const pos=point(p.x,p.y),key=pickKey();
   const f=p.out?Math.min(1,p.fall/.5):0;
   if(f===1)return;
@@ -271,7 +287,7 @@ function piece(p,i){
     rounded(-p.hx-pad,-p.hy-pad,p.hx*2+pad*2,p.hy*2+pad*2,p.r?99:17,'#59ddbeac','#007958',5);
     ctx.restore();
   }
-  const q=p.squash+(aim&&selected===i&&key==='stick'?aim.power*.17:0);
+  const q=p.curd?0:p.squash+(aim&&selected===i&&key==='stick'?aim.power*.17:0);
   ctx.scale(1+q*.45,1-q);
   if(!p.out){
     const k=view.s*view.dpr;
@@ -279,13 +295,10 @@ function piece(p,i){
     ctx.shadowOffsetX=(5+lift)*k;ctx.shadowOffsetY=(7+lift)*k;
   }
   if(p.id===0)ctx.drawImage(sprites[p.side],-95,-54,190,108);
-  else{
-    rounded(-p.hx-4,-p.hy-4,p.hx*2+8,p.hy*2+8,p.r?100:17,'#fffde9',colors[p.side],6);
-    ctx.shadowColor='transparent';
-    Extras.food(ctx,p.id,0,0,2*p.hx+2,2*p.hy+2);
-  }
+  else if(p.curd)TofuArt.draw(ctx,p,a);
+  else Extras.food(ctx,p.id,0,0,2*p.hx+2,2*p.hy+2);
   ctx.restore();
-  if(config.size>1&&!p.out){
+  if(config.size>1&&!p.out&&!p.chunk){
     const k=clamp(.72/view.s,1,1.8),x=pos.x,y=pos.y-lift-p.hy*.72;
     const captain=config.win==='captain'&&p.slot===0;
     Extras.disk(ctx,x,y,16*k,colors[p.side],captain?'#ffd62e':'#fff',3*k);
@@ -299,10 +312,21 @@ function active(p){
   ctx.save();ctx.translate(x,y);ctx.rotate(a);
   ctx.globalAlpha=.14;
   const dim=[-p.hx-gap,-p.hy-gap,p.hx*2+gap*2,p.hy*2+gap*2+(p.id?0:8),p.r?120:23];
-  rounded(...dim,colors[p.side]);
-  ctx.globalAlpha=.95;
-  rounded(...dim,null,'#fffefa',7);
-  ctx.setLineDash([13,8]);rounded(...dim,null,colors[p.side],4);
+  if(!p.id){
+    rounded(...dim,colors[p.side]);
+    ctx.globalAlpha=.95;
+    rounded(...dim,null,'#fffefa',7);
+    ctx.setLineDash([13,8]);rounded(...dim,null,colors[p.side],4);
+    ctx.setLineDash([]);
+  }else{
+    ctx.globalAlpha=1;ctx.lineJoin='round';ctx.lineCap='round';
+    for(const dir of [-1,1]){
+      const x=dir*(p.hx+gap+5);
+      ctx.beginPath();ctx.moveTo(x+dir*10,-10);ctx.lineTo(x,0);ctx.lineTo(x+dir*10,10);
+      ctx.strokeStyle='#fff';ctx.lineWidth=10;ctx.stroke();
+      ctx.strokeStyle=colors[p.side];ctx.lineWidth=6;ctx.stroke();
+    }
+  }
   if(pickKey()==='spin'){
     const radius=Math.max(p.hx,p.hy)+26;
     ctx.setLineDash([]);ctx.rotate(-a);
@@ -332,11 +356,27 @@ function tag(p,i){
   if(y-h-gap-49*k<0 || (Math.abs(x-other.x)<136 && other.y<y && y-other.y<h+155))dir=1;
   if(y+h+gap+49*k>view.h && y-h-gap-49*k>0)dir=-1;
   const offset=active&&!reduce.matches?Math.sin(time*4)*3:0;
-  const tx=clamp(x,55*k,view.w-55*k);
+  const label=p.id===11?'絹ごし':p.id===12?'木綿':p.name;
+  const text=p.curd?name(i)+'・'+label+(Curd.percent(p)<100?' '+Curd.percent(p)+'%':''):name(i);
+  ctx.save();ctx.font='900 21px Arial,"Noto Sans CJK JP",sans-serif';
+  const half=Math.min(148,ctx.measureText(text).width/2+15);
+  ctx.restore();
+  const tx=clamp(x,(half+3)*k,view.w-(half+3)*k);
+  if(p.curd||world.debris.length){
+    const cost=direction=>{
+      const cy=y+direction*(h+gap+24*k+(direction>0?9:0));
+      let value=(cy<21*k||cy>view.h-21*k)?25:0;
+      for(const q of [pair[1-i],...world.debris]){
+        const at=point(q.x,q.y);
+        if(Math.abs(at.x-tx)<half*k+q.hx&&Math.abs(at.y-cy)<24*k+q.hy)value+=q.chunk?1:10;
+      }
+      return value;
+    };
+    if(cost(-dir)<cost(dir))dir*=-1;
+  }
   ctx.save();ctx.translate(tx,y+dir*(h+gap+24*k+offset+(dir>0?9:0)));
   ctx.scale(k,k);ctx.lineJoin='round';
-  const text=name(i);
-  const half=text==='あなた'?52:38;
+
   ctx.beginPath();
   const n=-dir, tip=clamp((x-tx)/k,-half+18,half-18);
   ctx.moveTo(tip-10,16*n);ctx.lineTo(tip,29*n);ctx.lineTo(tip+10,16*n);
@@ -345,7 +385,7 @@ function tag(p,i){
   rounded(-half,-18,half*2,36,15,colors[i],'white',3);
   ctx.beginPath();ctx.moveTo(tip-10,15*n);ctx.lineTo(tip,28*n);ctx.lineTo(tip+10,15*n);ctx.fill();
   ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='900 22px Arial,"Noto Sans CJK JP",sans-serif';ctx.fillText(text,0,1);
+  ctx.font='900 22px Arial,"Noto Sans CJK JP",sans-serif';ctx.fillText(text,0,1,half*2-16);
   ctx.restore();
 }
 function guide(p) {
@@ -410,7 +450,7 @@ function draw(){
     else if(pickKey()!=='stick'&&!deploy())guide(selectedPiece());
   }
   if(phase==='moving')trails.forEach((trail,i)=>{
-    const p=pair[i];
+    const p=pair[i];if(p.id)return;
     for(let j=0;j<trail.length;j+=3){
       const item=trail[j],pos=point(item.x,item.y);
       ctx.save();ctx.translate(pos.x,pos.y);ctx.rotate(angleOnScreen(item.a));
@@ -418,6 +458,7 @@ function draw(){
       rounded(-p.hx,-p.hy,2*p.hx,2*p.hy,p.r?99:8,colors[p.side]);ctx.restore();
     }
   });
+  for(const p of world.debris)piece(p,-1);
   pair.forEach((p,i)=>{if(i!==selected)piece(p,i);});
   piece(selectedPiece(),selected);
   if(world.bolt){
@@ -446,7 +487,7 @@ function pull(e){
     placing=Physics.marker(world,pickKey(),x,y,angle);
     aim={x,y,angle,power:1};
   }else if(pickKey()==='stick'){
-    aim={angle:0,power:clamp((time-pointer.start)/.85,0,1)};
+    aim={angle:0,power:clamp((time-pointer.start)/.85,0,1),spot:pointer.spot};
   }else{
     const dx=pointer.x-e.clientX,dy=pointer.y-e.clientY;
     pointer.endX=e.clientX;pointer.endY=e.clientY;
@@ -478,7 +519,9 @@ field.addEventListener('pointerdown',e=>{
     if(i!==-1)selected=i;
   }
   field.setPointerCapture(e.pointerId);
-  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,start:time};pull(e);
+  const at=fromEvent(e),p=selectedPiece();
+  const spot=p.curd&&Physics.distance(at,p)<Math.hypot(p.hx,p.hy)?Curd.local(p,at.x,at.y):null;
+  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,start:time,spot};pull(e);
 });
 field.addEventListener('pointermove',pull);
 field.addEventListener('pointerup',e=>{
@@ -542,6 +585,7 @@ function openPanel(key){
   if(!panel.open)panel.showModal();
   if(key==='settings')draft=Menu.open(config,mode,level);
   if(key==='rules'){
+    $('curdRule').hidden=!pair.some(p=>p.curd);
     $('currentRules').textContent=world.stage.name+'　'+config.size+'対'+config.size+'　'+config.goal+'本先取。'+Menu.winText[config.win]+world.stage.desc;
   }
   if(key==='result'){

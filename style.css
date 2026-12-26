@@ -129,7 +129,7 @@ dialog p{font-size:15px;line-height:1.8}
 #hint{max-width:59%;text-align:center;font-size:1.17em;line-height:1.4}
 #panel{overscroll-behavior:contain}
 #panel[data-page=settings],#panel[data-page=kit]{width:min(690px,96vw);padding:14px 22px 20px}
-#panel[data-page=settings][open]{height:min(666px,91dvh);display:flex;flex-direction:column;overflow:hidden}
+#panel[data-page=settings][open]{animation:none;height:min(666px,91dvh);display:flex;flex-direction:column;overflow:hidden}
 #panel[data-page=settings] h2{font-size:21px;align-self:center}
 #settings{flex:1;display:flex;flex-direction:column;min-height:0}
 #pages{flex:1;overflow:auto;padding:3px;overscroll-behavior:contain;scrollbar-width:thin}
@@ -301,4 +301,20 @@ dialog p{font-size:15px;line-height:1.8}
 @media (max-height:350px) and (orientation:landscape){
   #filter input,#filter select,#filter #shuffle{font-size:10px}
   #stats{padding:2px 4px}
+}
+#duel{margin-top:9px}
+#duel button{height:36px}
+#match .line{margin:11px 0}
+@media(max-height:740px){
+  #match .line{margin:6px 0}
+  #duel{margin-top:6px}
+  #duel button{height:30px}
+}
+@media(orientation:landscape) and (max-height:540px){
+  #match .line{margin:0}
+  #duel{grid-row:5;grid-column:1/3;margin-top:2px}
+}
+@media(max-width:360px){
+  #match .switches button{height:32px}
+  #duel button{height:30px}
 }
