@@ -144,88 +144,31 @@ const Menu=(()=>{
     for(let j=0;j<form.size;j++)form.sides[side][j]=Math.floor(Math.random()*Roster.list.length);
     squads();
   };
-  function tile(key,flag,used){
-    const [name,desc,icon]=Skills[key];
+  function tile(key,flag,used,pin){
+    const [name,base,icon]=Skills[key];
+    const desc=key==='ruler'?(pin?'固定。':'衝突で動く。')+base:base;
     const text=used?'使用済み':flag===undefined?'':flag?'✓':'';
     return '<button class="skillTile '+(preset.items.includes(key)?'item':'tech')+'" value="'+key+'" '+(used?'disabled ':'')+
         (flag===undefined?'':'aria-pressed="'+flag+'"')+'><i>'+icon+'</i><div><b>'+name+'</b><small>'+desc+'</small></div><mark>'+text+'</mark></button>';
   }
   function laws(){
+    mark('fixtures',form.pin?'pin':'free');
     mark('wins',form.win);$('winNote').textContent=winText[form.win]+(form.size===1?' 1対1ではどのルールでも1人で決着。':'');
     const selected=Object.keys(preset).find(k=>preset[k].length===form.allowed.length&&preset[k].every(key=>form.allowed.includes(key)));
     mark('presets',selected);
-    $('permissions').innerHTML=keys.map(k=>tile(k,form.allowed.includes(k))).join('');
+    $('permissions').innerHTML=keys.map(k=>tile(k,form.allowed.includes(k),false,form.pin)).join('');
   }
+  buttons('fixtures',v=>{form.pin=v==='pin';laws();});
   buttons('wins',v=>{form.win=v;laws();});
   buttons('presets',v=>{form.allowed=[...preset[v]];laws();});
   buttons('permissions',key=>{
     form.allowed=form.allowed.includes(key)?form.allowed.filter(k=>k!==key):[...form.allowed,key];laws();
   });
   function kit(m,selected){
-    $('moves').innerHTML=keys.filter(key=>m.config.allowed.includes(key)).map(k=>tile(k,undefined,!Physics.available(m,k))).join('');
+    $('moves').innerHTML=keys.filter(key=>m.config.allowed.includes(key)).map(k=>tile(k,undefined,!Physics.available(m,k),m.config.pin)).join('');
     buttons('moves',selected);
   }
 
-  // One mouse can latch each end in turn. With two fingers, the first
-  // pointer released determines the sign of the stored angular impulse.
-  function spin(done){
-    const ends=[$('endL'),$('endR')],thumbs=[$('thumbL'),$('thumbR')];
-    const loads=[0,0],touches=new Map(),held=new Set();
-    let armed=true;
-    const ready=()=>loads.every(v=>v>=.18);
-    function refresh(){
-      const both=ready();
-      $('pivotBar').textContent=held.size===2?'支点 強化！':'支点';
-      $('pivotBar').classList.toggle('boost',held.size===2);
-      $('spinNote').textContent=both?'左右どちらかを離して回転を決めよう！':'左 '+Math.round(loads[0]*100)+'%　右 '+Math.round(loads[1]*100)+'%　両端を下へ引こう';
-      for(const [i,b] of ends.entries()){
-        b.style.transform='translateY('+Math.round(loads[i]*103)+'px)';
-        b.classList.toggle('pressed',loads[i]>=.18);
-        b.textContent=(i?'右':'左')+(loads[i]?Math.round(loads[i]*100)+'%':'端 ↓');
-      }
-      for(const b of $('release').children)b.disabled=!both;
-      $('pivotBar').style.transform='rotate('+(loads[1]-loads[0])*11+'deg)';
-    }
-    function release(sign){
-      if(!armed||!ready())return;
-      armed=false;done({key:'spin',left:loads[0],right:loads[1],release:sign,braced:held.size===2});
-    }
-    buttons('easySpin',v=>{loads[0]=loads[1]=.82;release(+v);});
-    buttons('release',v=>release(+v));
-    thumbs.forEach(b=>{
-      b.classList.remove('pressed');
-      b.onpointerdown=e=>{
-        e.preventDefault();b.setPointerCapture(e.pointerId);b.classList.add('pressed');
-        held.add(b);refresh();
-      };
-      b.onlostpointercapture=()=>{b.classList.remove('pressed');held.delete(b);refresh();};
-    });
-    ends.forEach((b,i)=>{
-      b.onpointerdown=e=>{
-        if([...touches.values()].some(t=>t.i===i))return;
-        e.preventDefault();b.setPointerCapture(e.pointerId);
-        touches.set(e.pointerId,{i,y:e.clientY,start:loads[i]});
-      };
-      b.onpointermove=e=>{
-        const t=touches.get(e.pointerId);if(!t||!armed)return;
-        loads[i]=Physics.clamp(t.start+(e.clientY-t.y)/103,0,1);refresh();
-      };
-      b.onpointerup=e=>{
-        const t=touches.get(e.pointerId);if(!t||!armed)return;
-        touches.delete(e.pointerId);
-        if(touches.size&&ready())release(i?1:-1);
-        else if(Math.abs(e.clientY-t.y)<4){loads[i]=Math.min(1,loads[i]+.35);refresh();}
-      };
-      b.onpointercancel=e=>{touches.delete(e.pointerId);loads[i]=0;refresh();};
-      b.onlostpointercapture=e=>touches.delete(e.pointerId);
-      b.onkeydown=e=>{
-        if(['Enter',' '].includes(e.key)){
-          e.preventDefault();loads[i]=Math.min(1,loads[i]+.35);refresh();
-        }
-      };
-    });
-    refresh();
-  }
   init();
-  return {open,kit,spin,paintIcons,winText};
+  return {open,kit,paintIcons,winText};
 })();

@@ -61,6 +61,8 @@ const BattleFX=(()=>{
       tracks.clear();
       const p=m.pieces[a.i],dir=a.angle||0,size=.68+a.power*.42,side=p.side?'red':'blue';
       switch(a.key){
+        case 'carve':emit('stomp',a,280,.48,null,'sand',18);break;
+        case 'oil':emit('splash',a,175,.36,dir,'glue',8);break;
         case 'ruler': case 'tape':
           emit('pulse',a,265,.38,dir,a.key==='ruler'?'gold':'glue',9);break;
         case 'stick':emit('press',p,256,.41,p.a,'sticky',13);break;
@@ -116,7 +118,10 @@ const BattleFX=(()=>{
     function ground(p,k){
       const dir=Math.atan2(p.vy,p.vx);
       switch(k){
-        case 'fire':emit('jet',p,285,.4,dir,'hot',17);break;
+        case 'fire':emit('corona',p,182,.34,null,'hot',13);break;
+        case 'oil':emit('splash',p,150,.34,dir,'glue',8);break;
+        case 'rim':emit('',p,147,.29,null,'sand',9);break;
+        case 'steam':case 'heat':emit('',p,138,.31,null,'cream',6);break;
         case 'water':emit('splash',p,246,.48,dir,k,24);break;
         case 'magnet':emit('loop',p,222,.42,null,k,8,p);break;
         case 'sand':emit('stomp',p,212,.44,null,k,15);break;
@@ -128,6 +133,7 @@ const BattleFX=(()=>{
     function step(m){
       if(!live())return;
       for(const p of m.pieces)sample(p,m.ticks);
+      for(const p of m.blocks)if(!p.fixed&&(p.vx||p.vy||p.burn||tracks.has(p)))sample(p,m.ticks);
       if(m.bolt)sample(m.bolt,m.ticks);
     }
     function sample(p,tick){
@@ -144,7 +150,7 @@ const BattleFX=(()=>{
         if(k)ground(p,k);
       }
       if(speed<90)return;
-      const tint=p.hot||p.projectile||t.key==='dash'?'hot':p.wet?'water':k==='magnet'?'magnet':p.trail|| (p.side?'red':'blue');
+      const tint=p.burn||p.hot||p.projectile||t.key==='dash'?'hot':p.wet?'water':k==='magnet'?'magnet':p.trail|| (p.side?'red':'blue');
       if((p.wet||p.hot||p.trail||k==='sand')&&clock>=t.next){
         t.next=clock+.048;
         emit('',p,100,.26,null,k==='sand'?k:tint,4);

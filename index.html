@@ -73,11 +73,14 @@
     <p>上の倍率ボタンで盤面の広さを設定。「手元」で拡大し、「全体」で戻ります。「移動」を選ぶとドラッグで見回せます。全体図を押すとその位置へ移動します。</p>
     <p><b>素材ごとに狙い方が変わります。</b> スライムは引いた側が伸び、ぶつかると横に広がります。プリンは上面が揺れ、強打で欠けます。生卵は黄身が破れると滑りやすくなります。</p>
     <p id="curdRule"><b>豆腐は当たった場所から欠けます。</b> 最大の塊を引き続き操作できます。残った割合が小さいほど軽くなります。切れ端にもぶつかります。</p>
-    <p>自軍の駒を選び、画面下で毎回打法を選べます。引っぱりと支点スピンは飛ばす方向の<b>逆へ</b>引いて離します。打点打ちは拡大図で打つ位置を決め、机を<b>飛ばす方向へ</b>払います。黄の十字は重心です。引き始めに戻すと取り消せます。</p>
-    <p>水とろうは滑り、炎は加速、砂とのりは減速。磁石は鉄を引きます。スライムの跡は次の手では滑り、その後2手は粘着。相手の豆腐片に当たると勢いが落ちます。</p>
+    <p><b>引っぱり</b>は飛ばす方向の逆へ。<b>打点打ち</b>は駒の好きな所から飛ばす方向へ払う。黄の＋が重心。引き始めまで戻すと中止できます。</p>
+    <p><b>支点スピン</b>は駒の端を引いて離すとそのまま発射。片手なら引いた端と方向で回転が変わります。両手なら左右の端を引き、片方を先に離します。両親指で緑の支点も押さえると回転が強まります。</p>
+    <p>文具も動き、連鎖して相手に当たります。棒磁石は鉄を引き、同極は反発、異極は引き合います。削った穴の縁は進路を曲げ、中心で落下します。</p>
+    <p>水に入ると濡れて滑り、接触相手も濡れます。火が移ると焦げ、燃え尽きると脱落。水や砂で消火できます。ライターオイルは滑り、つながった油にも火が広がります。金属は熱を運び、水分が多い食材には焦げ目がつきます。</p>
+    <p>砂とのりは減速。スライムの跡は次の手では滑り、その後2手は粘着。相手の豆腐片に当たると勢いが落ちます。</p>
     <p>駒の中心が机の外に出るか、穴に入ると落下。味方にも当たります。同じ一手で両軍が敗北条件を満たすと引き分け。次の一本は先攻を交代します。</p>
     <p>左下の「対戦設定」で対戦場や選手を変更。「ルール」で許可した技と道具は、右下から<b>各軍が一本につき各1回</b>使えます。</p>
-    <p class="keys">1〜4 自軍の駒　← → 向き　↑ ↓ 強さ<br>Shift ＋ 矢印で微調整　Space 発射　Esc 取り消し</p>
+    <p class="keys">1〜4 自軍の駒　← → 向き　↑ ↓ 強さ<br>Shift ＋ 矢印で微調整　Space 発射　打点打ちはWASDで打点移動。スピンはQかEを押し、離して発射。Esc 取り消し</p>
   </section>
   <section id="settings" hidden>
     <div id="tabs" class="switches"><button value="match">対戦</button><button value="arenas">対戦場</button><button value="fighters">選手</button><button value="laws">ルール</button></div>
@@ -103,6 +106,7 @@
       <div id="laws" hidden>
         <div class="switches" id="wins"><button value="all">全滅戦</button><button value="captain">大将戦</button><button value="first">先落とし</button></div>
         <p id="winNote"></p>
+        <div class="line"><b>机の文具</b><div class="switches" id="fixtures"><button value="free">動く</button><button value="pin">机に固定</button></div></div>
         <div class="switches" id="presets"><button value="none">技・道具なし</button><button value="tech">技のみ</button><button value="items">道具のみ</button><button value="all">全部あり</button></div>
         <p>使える技と道具を選択。各軍が一本につき各1回。</p>
         <div id="permissions"></div>
@@ -110,26 +114,6 @@
     </div>
   </section>
   <section id="kit" hidden><p>一本につき各1回。技や道具を選んで使おう。</p><div id="moves"></div></section>
-  <section id="spotBox" hidden>
-    <p id="targetTitle"></p>
-    <canvas id="target" width="800" height="460" tabindex="0" role="application" aria-label="駒の打つ位置を選ぶ。矢印で移動し、Enterで決定"></canvas>
-    <div id="targetNote"><b>＋ 重心</b>　駒をタップして打点を決定</div>
-    <p>決めたら、机の上で<b>飛ばす方向へ</b>指を払います。重心から外すほど回転します。</p>
-    <div id="points" class="switches"><button value="-1">左上を打つ</button><button value="0">重心を打つ</button><button value="1">右下を打つ</button></div>
-  </section>
-  <section id="spinBox" hidden>
-    <div id="easySpin" class="switches"><button value="-1">すぐ左回転 ↶</button><button value="1">すぐ右回転 ↷</button></div>
-    <p id="spinNote" aria-live="polite"></p>
-    <div id="jig">
-      <div id="pivotBar">支点</div>
-      <button class="thumb" id="thumbL">左親指</button>
-      <button class="thumb" id="thumbR">右親指</button>
-      <button class="end" id="endL" aria-label="左端を引く">左端 ↓</button>
-      <button class="end" id="endR" aria-label="右端を引く">右端 ↓</button>
-    </div>
-    <div class="switches" id="release"><button value="-1">左を離す ↶</button><button value="1">右を離す ↷</button></div>
-    <p class="keys">両親指で支点を押さえると回転が強化。左右の人差し指で両端を引き、片方を離そう。<br>片手なら左右を順に引いて片側を選ぶか、上のボタンで回転を決めます。</p>
-  </section>
   <p id="question" hidden>両方の得点を0に戻して、最初から始めます。</p>
   <div id="result" hidden><span></span><b>−</b><span></span></div>
   <div class="actions"><button id="secondary">戻る</button><button id="primary">対戦開始</button></div>
@@ -140,9 +124,11 @@
 <script src="soft.js"></script>
 <script src="geometry.js"></script>
 <script src="surface.js"></script>
+<script src="magnet.js"></script>
 <script src="physics.js"></script>
 <script src="art.js"></script>
 <script src="terrain.js"></script>
+<script src="desk.js"></script>
 <script src="stationery.js"></script>
 <script src="extras.js"></script>
 <script src="tofu.js"></script>
@@ -150,6 +136,7 @@
 <script src="menu.js"></script>
 <script src="camera.js"></script>
 <script src="effects.js"></script>
+<script src="hands.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

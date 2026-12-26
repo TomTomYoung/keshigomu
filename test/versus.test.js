@@ -12,14 +12,14 @@ function play(m,action){
   for(const p of m.pieces)assert.ok(Number.isFinite(p.x+p.y+p.a));
   return P.finish(m);
 }
-function line(){
-  const m=world();
+function line(options={}){
+  const m=world(options);
   Object.assign(m.pieces[0],{x:250,y:310,a:0});
   Object.assign(m.pieces[1],{x:780,y:310,a:0});
   return m;
 }
 test('all fighters can start on every stage and in every team size',()=>{
-  assert.equal(list.length,178);
+  assert.equal(list.length,179);
   for(const [id,f] of list.entries()){
     assert.equal(f.id,id);assert.ok(f.mass>0 && f.drag>0 && f.bounce>=0 && f.soft>=0);
     for(const stage of Arenas)for(let size=1;size<=4;size++){
@@ -106,7 +106,7 @@ test('jump clears the central pit and airborne pieces pass over an obstacle',()=
   };
   assert.equal(run('normal'),1);assert.equal(run('jump'),null);
   for(const key of ['normal','jump']){
-    const m=world({arena:3}),p=m.pieces[0];
+    const m=world({arena:3,pin:true}),p=m.pieces[0];
     Object.assign(p,{x:420,y:360,a:0});
     P.launch(m,{key,i:0,power:.7});
     for(let t=0;t<21;t++)P.tick(m);
@@ -150,9 +150,9 @@ test('spring clicks and dash increase speed, rocket pencil can win without movin
   const m=line();assert.equal(play(m,{key:'bolt',i:0}),0);
   assert.equal(m.pieces[0].x,250);
 });
-test('ruler and tape reject overlaps, block the opponent, then expire',()=>{
+test('pinned ruler and tape reject overlaps, block the opponent, then expire',()=>{
   for(const key of ['ruler','tape']){
-    const m=line(),place={key,i:0,angle:Math.PI/2,y:310};
+    const m=line({pin:true}),place={key,i:0,angle:Math.PI/2,y:310};
     assert.equal(P.launch(m,{...place,x:250}),false);
     assert.equal(P.launch(m,{...place,x:0}),false);assert.ok(P.available(m,key));
     play(m,{...place,x:500});

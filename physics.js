@@ -1,6 +1,7 @@
 // World distances are independent of display scale and orientation.
 const Physics = (() => {
   'use strict';
+  const magnet=typeof module==='undefined'?Magnet:require('./magnet');
   const tofu=typeof module==='undefined'?Curd:require('./curd');
   const soft=typeof module==='undefined'?Soft:require('./soft');
   const geom=typeof module==='undefined'?Shape:require('./geometry');
@@ -16,7 +17,7 @@ const Physics = (() => {
     [251,225,.38,741,380,-.18],[408,467,-.30,597,140,.34],[269,364,.06,770,270,-.47]
   ];
   function defaults(){
-    return {arena:0,span:1,size:1,goal:3,win:'all',sides:[[0,11,116,84],[0,2,111,53]],allowed:Object.keys(skills)};
+    return {pin:false,arena:0,span:1,size:1,goal:3,win:'all',sides:[[0,11,116,84],[0,2,111,53]],allowed:Object.keys(skills)};
   }
   function body(x,y,a,side,slot,id){
     const props=catalog.list[id];
@@ -51,13 +52,26 @@ const Physics = (() => {
     return pieces;
   }
   function create(config=defaults(),round=0){
-    const stage=board.make(config.arena,config.span);
+    const layout=board.make(config.arena,config.span);
+    const stage={...layout,holes:layout.holes.slice()};
+    const pools=stage.zones.filter(z=>z.type==='oil').map(z=>({...z,fuel:1,lit:false}));
     return {stage,config,pieces:setup(round,config,stage),turn:round%2,ply:0,used:[[],[]],
-      blocks:stage.blocks.map(b=>fixed(b)),traps:[],bolt:null,debris:[],marks:[],effect:null};
+      blocks:stage.blocks.map((b,i)=>prop(b,config.pin,-1-i)),traps:[],bolt:null,debris:[],marks:[],scars:[],pools,effect:null};
   }
-  function fixed(b){
-    return {...b,vx:0,vy:0,spin:0,mass:Infinity,inertia:Infinity,fixed:true,
-      bounce:b.kind==='bumper'?1.25:.76};
+  // Mass relative to one eraser, sliding resistance, restitution, magnetic response.
+  const articles={
+    ruler:['定規',.68,.68,.59,0],case:['筆箱',3.6,1.15,.29,0],
+    pencil:['鉛筆',.43,.52,.46,0],sharpener:['鉛筆削り',1.32,.89,.42,.34],
+    clip:['クリップ',.49,.78,.54,1.35],roll:['テープの巻き',.86,.56,.61,0],
+    cap:['キャップ',.31,.56,.72,0],bumper:['バンパー',1,1,1.25,0],tape:['両面テープ',1,1,0,0]
+  };
+  function prop(b,pin,index){
+    const [name,mass,drag,bounce,magnet]=articles[b.kind];
+    const fixed=!!(pin||b.fixed||b.kind==='bumper'||b.kind==='tape');
+    const p={...b,name,index,prop:true,fixed,vx:0,vy:0,spin:0,jump:0,glue:0,curve:0,
+      soft:0,squash:0,out:false,drag,bounce,magnet,mass:fixed?Infinity:mass};
+    p.inertia=fixed?Infinity:geom.inertia(p);
+    return p;
   }
   function shoot(p, angle, power){
     const speed=SPEED*clamp(power,0,1)/Math.pow(p.mass,.21);
@@ -80,9 +94,10 @@ const Physics = (() => {
     const airborne=p.jump>0;
     p.jump=Math.max(0,p.jump-DT);
     let grip=1;
+    if(world&&!airborne&&(p.vx||p.vy||p.spin||p.burn||p.oily||p.damp||p.hot||p.steam||world.flames))grip=surface.sample(world,p,DT);
+    if(p.out)return;
     if(p.vx || p.vy){
       if(world&&!airborne){
-        grip=surface.sample(world,p,DT);
         surface.lay(world,p);
       }
       if(!airborne) {
@@ -195,6 +210,7 @@ const Physics = (() => {
       p.vx-=u*f*m1;p.vy-=v*f*m1;q.vx+=u*f*m2;q.vy+=v*f*m2;
       p.spin-=cross(ax,ay,u,v)*f*i1;q.spin+=cross(bx,by,u,v)*f*i2;
     }
+    if(world)surface.exchange(world,p,q);
     if(approach<=0)return 0;
     const wet=p.gel?.type==='slime'||q.gel?.type==='slime';
     const bounce=approach>95?(wet?.055:q.fixed?q.bounce:(p.bounce+q.bounce)/2):0;
@@ -223,9 +239,13 @@ const Physics = (() => {
     const live=world?.debris.length?[...pieces,...world.debris]:world?.bolt?pieces.slice():pieces;
     if(world?.bolt)live.push(world.bolt);
     const initialChunks=world?.debris.length;
+    const blocks=world?.blocks||[];
+    const mobile=p=>!p.out&&!p.fixed&&(p.vx||p.vy||p.spin);
+    for(const b of blocks)if(!b.out&&!b.fixed&&(mobile(b)||b.burn||b.oily||b.damp||b.hot||b.steam||world.flames))move(b,stage,world);
+
     for(const p of live)if(!p.out)move(p,stage,world);
     function collide(p,q){
-      if(q.fixed && !p.hulls && (Math.abs(p.x-q.x)>p.hx+p.hy+q.hx+q.hy+30||
+      if(q.prop && !p.hulls && (Math.abs(p.x-q.x)>p.hx+p.hy+q.hx+q.hy+30||
         Math.abs(p.y-q.y)>p.hx+p.hy+q.hx+q.hy+30))return;
       if(p.curd||q.curd||p.gel||q.gel){
         if(!(p.vx||q.vx||p.vy||q.vy||p.spin||q.spin||p.curd?.active||q.curd?.active||p.gel?.active||q.gel?.active))return;
@@ -247,15 +267,27 @@ const Physics = (() => {
         if(!q.out && !q.jump && !(q.projectile&&q.owner===i))collide(p,q);
       }
       if(world){
-        for(const b of world.blocks)if(!p.out)collide(p,b);
+        for(const b of blocks)if(!b.out&&!p.out)collide(p,b);
         for(const b of world.traps)if(!p.projectile && !p.chunk && b.side!==p.side && !b.spent && (p.gel?contact(p,b):distance(p,b)<b.r+Math.min(p.hx,p.hy))){
           b.spent=true;p.vx=p.vy=p.spin=0;p.glue=Infinity;
         }
       }
     }
+    // Process only awake props against the other desk objects. This keeps a
+    // 12x board with hundreds of resting items out of a quadratic pair loop.
+    const visited=new Set();
+    for(const b of blocks)if(mobile(b)){
+      visited.add(b);
+      for(const q of blocks)if(!q.out&&!visited.has(q))collide(b,q);
+    }
+    for(const trap of world?.traps||[])if(!trap.spent&&trap.side!==world.turn){
+      for(const b of blocks)if(mobile(b)&&contact(b,trap)){
+        trap.spent=true;b.glue=Infinity;b.vx=b.vy=b.spin=0;break;
+      }
+    }
     // Resolve resting contacts as a group. A later neighbour may have
     // pushed a stationary piece back into one visited earlier in this step.
-    if(world && live.some(p=>p.curd||p.gel) && !live.some(p=>!p.out&&(p.vx||p.vy||p.spin||p.jump||p.curd?.active||p.gel?.active))){
+    if(world && !blocks.some(mobile) && live.some(p=>p.curd||p.gel) && !live.some(p=>!p.out&&(p.vx||p.vy||p.spin||p.jump||p.curd?.active||p.gel?.active))){
       const all=live.concat(world.blocks);
       for(let pass=0;pass<48;pass++){
         let depth=0;
@@ -298,13 +330,15 @@ const Physics = (() => {
       }
     }
     let moving=world?.debris.length!==initialChunks;
-    for(const p of live){
-      if(p.out)continue;
+    function check(p){
+      if(p.out||p.fixed)return;
       if(outside(p.x,p.y,stage,p.jump>0)){
         p.out=true;
         if(!p.projectile && !p.chunk && onFall)onFall(p);
       }else if(p.vx||p.vy||p.spin||p.jump||p.curd?.active||p.gel?.active)moving=true;
     }
+    for(const p of live)check(p);
+    for(const b of blocks)check(b);
     return moving;
   }
   function survivors(pieces,side){
@@ -321,14 +355,19 @@ const Physics = (() => {
   function available(m,key){
     return ['normal','spin','spot'].includes(key)||(m.config.allowed.includes(key)&&!m.used[m.turn].includes(key)&&Object.hasOwn(skills,key));
   }
-  function marker(m,key,x,y,a=0){
+  function marker(m,key,x,y,a=0,extent=0){
+    if(key==='oil'||key==='carve'){
+      const r=key==='oil'?48:42+Math.min(39,extent*.22);
+      return {kind:key,x,y,a,hx:r,hy:r,r,extent:Math.min(510,extent),side:m.turn};
+    }
     const r=key==='tape'?56:0;
-    return fixed({kind:key,x,y,a,hx:r||126,hy:r||20,r,side:m.turn});
+    return prop({kind:key,x,y,a,hx:r||126,hy:r||20,r,side:m.turn},m.config.pin,-1000-m.ply);
   }
   function canPlace(m,b){
     const {x,y}=b,c=Math.abs(Math.cos(b.a)),s=Math.abs(Math.sin(b.a));
     const mx=b.r||b.hx*c+b.hy*s,my=b.r||b.hy*c+b.hx*s;
     if(x<mx+8||y<my+8||x>m.stage.w-mx-8||y>m.stage.h-my-8)return false;
+    if(b.kind==='oil')return !outside(x,y,m.stage);
     const pad={...b,hx:b.hx+9,hy:b.hy+9,r:b.r?b.r+9:0};
     return ![...m.pieces,...m.debris,...m.blocks,...m.traps,...m.stage.holes.map(h=>({...h,hx:h.r,hy:h.r,a:0}))].some(p=>!p.out && contact(p,pad));
   }
@@ -345,10 +384,13 @@ const Physics = (() => {
     }
     if(key==='spin'&&(![-1,1].includes(action.release)||
       ![action.left,action.right].every(t=>Number.isFinite(t)&&t>=.18&&t<=1)))return false;
-    if(key==='ruler'||key==='tape'){
-      const b=marker(m,key,action.x,action.y,angle);
+    if(['ruler','tape','oil','carve'].includes(key)){
+      if(action.extent!=null&&(!Number.isFinite(action.extent)||action.extent<0))return false;
+      const b=marker(m,key,action.x,action.y,angle,action.extent);
       if(!Number.isFinite(b.x+b.y+angle)||!canPlace(m,b))return false;
-      (key==='ruler'?m.blocks:m.traps).push(b);
+      if(key==='carve')m.stage.holes.push({x:b.x,y:b.y,r:b.r,carved:true,placed:true});
+      else if(key==='oil')surface.pour(m,b);
+      else (key==='ruler'?m.blocks:m.traps).push(b);
     }else if(key==='stick'){
       p.glue=650+1600*clamp(power,0,1);
       if(p.gel)soft.excite(p,angle,power,action.spot,true);
@@ -378,7 +420,7 @@ const Physics = (() => {
         // Both ends load the pivot. Releasing the opposite end reverses torque.
         const force=(action.left+action.right)*.5;
         const arm=p.hx*(1-.12*p.soft);
-        const torque=arm*force*820;
+        const torque=arm*force*820*(Number.isFinite(action.leverage)?clamp(action.leverage,.25,1):1);
         p.spin=action.release*clamp(torque/p.inertia,3,22)*(action.braced?1.25:1);
         p.curve=.019+.015*p.soft;
       }
@@ -392,15 +434,18 @@ const Physics = (() => {
     return true;
   }
   function tick(m,onHit,onFall){
+    surface.advance(m,DT);magnet.step(m,DT);
     let moving=step(m.pieces,onHit,onFall,m);
     // A last moving object can leave the desk in this tick. Exclude it
     // before the final resting-contact pass.
     if(!moving && m.debris.length)moving=step(m.pieces,onHit,onFall,m);
     if(m.bolt?.out)m.bolt=null;
+    if(m.blocks.some(b=>b.out))m.blocks=m.blocks.filter(b=>!b.out);
+    if(m.pools.some(z=>z.lit)||m.pieces.some(p=>p.burn&&!p.out)||m.blocks.some(b=>b.burn))moving=true;
     if(m.debris.length)m.debris=m.debris.filter(p=>!p.out);
     // Failsafe for a pinball trapped between bumper faces.
     if(++m.ticks>1800){
-      for(const p of [...m.pieces,...m.debris])p.vx=p.vy=p.spin=p.jump=0;
+      for(const p of [...m.pieces,...m.debris,...m.blocks])p.vx=p.vy=p.spin=p.jump=p.burn=0;
       m.bolt=null;return false;
     }
     return moving;
@@ -423,7 +468,7 @@ const Physics = (() => {
     return copy;
   }
   function cloneWorld(m){
-    return {...m,marks:m.marks.slice(),pieces:m.pieces.map(soft.copy),debris:m.debris.map(soft.copy),blocks:m.blocks.map(b=>({...b})),traps:m.traps.map(b=>({...b})),used:m.used.map(a=>a.slice())};
+    return {...m,scars:m.scars.slice(),stage:{...m.stage,holes:m.stage.holes.slice()},pools:m.pools.map(z=>({...z})),marks:m.marks.map(t=>({...t})),pieces:m.pieces.map(soft.copy),debris:m.debris.map(soft.copy),blocks:m.blocks.map(b=>({...b})),traps:m.traps.map(b=>({...b})),used:m.used.map(a=>a.slice())};
   }
   // Only the free-flight portion is visible. The player still has to
   // predict the impulse, ricochets and possible friendly collisions.
@@ -431,13 +476,22 @@ const Physics = (() => {
     const sim=cloneWorld(m),path=[];
     if(!launch(sim,action))return path;
     const p=sim.bolt||sim.pieces[action.i];
+    const magnetic=sim.pieces.some(x=>x.model==='magnet'&&!x.out);
     const others=sim.pieces.filter((q,i)=>!q.out && i!==action.i).concat(sim.blocks,sim.debris);
     for(let t=0;t<540;t++){
-      move(p,sim.stage,sim);
+      if(magnetic){
+        let touched=false;
+        const moving=tick(sim,(h,s,a,b)=>{if(a===p||b===p)touched=true;});
+        if(touched||!moving||p.out)break;
+        if(t%3===0)path.push({x:p.x,y:p.y,ground:p.surfaceType});
+        continue;
+      }
+      surface.advance(sim,DT);move(p,sim.stage,sim);
+      if(p.out)break;
       if(outside(p.x,p.y,sim.stage,p.jump>0))break;
       if(!p.jump && others.some(q=>contact(p,q)))break;
       if(!p.jump && !p.projectile && sim.traps.some(b=>b.side!==p.side&&(p.gel?contact(p,b):distance(p,b)<b.r+Math.min(p.hx,p.hy))))break;
-      if(t%3===0)path.push({x:p.x,y:p.y});
+      if(t%3===0)path.push({x:p.x,y:p.y,ground:p.surfaceType});
       if(!p.vx&&!p.vy)break;
     }
     return path;

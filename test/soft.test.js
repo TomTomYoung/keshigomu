@@ -27,7 +27,7 @@ test('every roster entry has an explicit physical material and a matching body',
       assert.ok(Number.isFinite(loaded.inertia));
     }else{rigid++;assert.equal(Soft.kind(id),'rigid');}
   }
-  assert.deepEqual([gel,curd,rigid],[121,21,36]);
+  assert.deepEqual([gel,curd,rigid],[121,21,37]);
 });
 test('slime stretches behind the shot, spreads across an impact and relaxes',()=>{
   const [a]=make().pieces;

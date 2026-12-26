@@ -29,6 +29,7 @@ const Terrain=(()=>{
     glue:['#6d398f','#995acb','#f2dbff','#b47aed']
   };
   function base(c,z,mini=false){
+    if(z.type==='oil'){if(mini)Desk.oil(c,z,0);return;}
     c.save();c.translate(z.x,z.y);c.scale(z.rx/100,z.ry/100);c.lineCap=c.lineJoin='round';
     const type=z.type;
     if(type==='magnet'){
@@ -140,6 +141,7 @@ const Terrain=(()=>{
   function ambient(c,m,v,point,t,still){
     const box=v.box,dense=m.stage.zones.length>48;
     for(const z of m.stage.zones){
+      if(z.type==='oil')continue;
       const {x,y}=point(z.x,z.y),r=z.rx*v.s,px=x*v.s+v.x,py=y*v.s+v.y;
       if(px+r*1.32<box.x||py+r*1.32<box.y||px-r*1.32>box.x+box.w||py-r*1.32>box.y+box.h)continue;
       const a=t+fract(z.x*.047+z.y*.07)*6,small=dense&&r<21;
@@ -180,5 +182,5 @@ const Terrain=(()=>{
       c.restore();
     }
   }
-  return {base,ambient};
+  return {base,ambient,blaze};
 })();

@@ -8,7 +8,7 @@ const Camera=(()=>{
     return p?api.point(p.x,p.y):{x:v.w*.5,y:v.h*.5};
   }
   function setPan(on){
-    manual=on;drag=null;
+    manual=on;if(v)v.pan=on;drag=null;
     $('pan').setAttribute('aria-pressed',String(on));
     $('pan').textContent=on?'弾く':'移動';
     $('pan').title=on?'駒を弾く操作に戻る':'盤面をドラッグして見回す';
@@ -107,13 +107,14 @@ const Camera=(()=>{
     const w=overview.width,h=overview.height;
     mini.fillStyle='#edc78d';mini.fillRect(0,0,w,h);
     function pt(x,y){const p=api.point(x,y);return [p.x/v.w*w,p.y/v.h*h];}
-    for(const z of stage.zones){
+    for(const z of stage.zones.concat(api.pools())){
+      if(z.type==='oil'&&!z.fuel)continue;
       const [x,y]=pt(z.x,z.y);
-      mini.fillStyle={glue:'#9553c8',water:'#36add4',sand:'#bb7c21',fire:'#e15929',magnet:'#b44a8f'}[z.type];
+      mini.fillStyle={glue:'#9553c8',water:'#36add4',sand:'#bb7c21',fire:'#e15929',magnet:'#b44a8f',oil:z.lit?'#ec4b23':'#48374e'}[z.type];
       mini.beginPath();mini.arc(x,y,Math.max(1.6,z.rx*w/v.w),0,Math.PI*2);mini.fill();
     }
     mini.fillStyle='#513719';
-    for(const b of stage.blocks.concat(stage.holes)){
+    for(const b of api.blocks().concat(stage.holes)){
       const [x,y]=pt(b.x,b.y);mini.fillRect(x-1,y-1,2.5,2.5);
     }
     if(zoom>1){

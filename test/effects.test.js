@@ -51,7 +51,7 @@ test('magnetic entry is tied to the force, water and sand emit their own particl
   assert.ok(!play(169,0,-.0594,13).ids.has('loop'));
   assert.ok(play(0,0,-.191,10).colors.has('#36dfff'));
   assert.ok(play(0,0,-.192,12).ids.has('stomp'));
-  assert.ok(play(0,0,-.19,11).ids.has('jet'));
+  assert.ok(play(0,0,-.19,11).ids.has('corona'));
 });
 test('spot is in body coordinates, mirrored spins and reset are visible',()=>{
   const m=Physics.create(),p=m.pieces[0],fx=FX.create({matches:false});

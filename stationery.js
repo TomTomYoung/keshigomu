@@ -53,7 +53,14 @@ const Supplies=(()=>{
       p.model==='cap'||p.model==='pad'?col:p.clear?'#abfdf2bf':grad(c,0,-y,0,y,'white',cream,'#e2dfc7');
     fill(c,base,ink,2.75);c.clip();
     c.translate(-p.cx,-p.cy);
-    if(p.model==='eraser'){
+    if(p.model==='magnet'){
+      box(c,-x,-y,x,2*y,0,'#ef3346');box(c,0,-y,x,2*y,0,'#1279e8');
+      box(c,-6,-y,12,2*y,0,'#f4f7fa');
+      for(const i of [-1,1]){
+        box(c,i*x-(i>0?8:0),-y,8,2*y,0,'#b5c7d6');
+        title(c,i<0?'N':'S',i*x*.54,1,36,'white');
+      }
+    }else if(p.model==='eraser'){
       const big=['box','cut','wedge'].includes(p.shape),sand=p.id===157;
       c.fillStyle=sand?'#bf7054':col;
       if(big){
@@ -158,7 +165,7 @@ const Supplies=(()=>{
   function marks(c,m,point){
     if(!m.marks.length)return;
     const paints={
-      slime:['#007c82','#2de6cf','#b9fff1'],sticky:['#005841','#2a9770','#bbefa1'],
+      water:['#1595c785','#66ddf9a0','#f2ffff'],slime:['#007c82','#2de6cf','#b9fff1'],sticky:['#005841','#2a9770','#bbefa1'],
       glue:['#7333ae','#c798fc','#fee9ff'],wax:['#be831b','#ffe992','#fff8d7']
     };
     const segments=[];

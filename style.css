@@ -96,7 +96,6 @@ dialog p{font-size:15px;line-height:1.8}
   dialog[data-anchor=question]{margin:min(12vh,116px) 2.5vw auto auto}
   dialog[data-anchor=settings]{margin:auto auto min(8vh,64px) 2.5vw}
   dialog[data-anchor=kit]{margin:auto 2.5vw min(8vh,64px) auto}
-  dialog[data-anchor=spinBox]{margin:auto auto min(8vh,64px)}
 }
 @media (max-width:420px){
   dialog{padding:22px 17px}
@@ -134,7 +133,7 @@ dialog p{font-size:15px;line-height:1.8}
 #panel[data-page=settings] h2{font-size:21px;align-self:center}
 #settings{flex:1;display:flex;flex-direction:column;min-height:0}
 #pages{flex:1;overflow:auto;padding:3px;overscroll-behavior:contain;scrollbar-width:thin}
-#pages p,#kit p,#spinBox p{font-weight:700;font-size:14px;margin:9px 0;line-height:1.55}
+#pages p,#kit p{font-weight:700;font-size:14px;margin:9px 0;line-height:1.55}
 #ruleSummary{display:block;width:100%;background:#ffefbd;border:1.5px solid #d1a243;border-radius:12px;font-size:14px;height:42px;margin-top:12px}
 #tabs{margin:12px 0 15px;padding:5px;background:#dce7e5;border-radius:14px}
 .switches{display:flex;gap:5px}
@@ -186,19 +185,7 @@ dialog p{font-size:15px;line-height:1.8}
 .skillTile small{font-size:12px;font-weight:600;display:block;line-height:1.45;color:#405569}
 .skillTile mark{position:absolute;right:7px;top:6px;font-size:11px;background:transparent;color:#ab5800}
 #panel[data-page=settings] .actions{margin-top:10px;flex:none}
-#jig{height:182px;position:relative;touch-action:none;background:#ebf2f1;border:2px dashed #8ca2ae;border-radius:16px;overflow:hidden}
-#pivotBar{position:absolute;width:80%;height:51px;background:linear-gradient(90deg,#fffde8 15%,#1374ec 15% 85%,#fffde8 85%);left:10%;top:12px;border:2px solid var(--ink);border-radius:10px;box-shadow:0 4px #7894a2}
-#pivotBar{color:white;line-height:48px;font-size:14px}
-#pivotBar.boost{background:#07735f}
-#jig button{position:absolute;border:2px solid var(--ink);box-shadow:0 3px var(--ink);border-radius:24px;background:#ffdb69;width:23%;height:48px;font-size:14px;touch-action:none;translate:none}
-#endL{left:3%}#endR{right:3%}
-#jig .end{top:12px;cursor:grab}
-#jig .thumb{top:74px;width:19%;height:58px;background:#ffd7b9;font-size:12px}
-#thumbL{left:29%}#thumbR{right:29%}
-#jig button.pressed{background:#99e3ba}
-#release{margin-top:9px}
-#spinNote{min-height:3em}
-#panel[data-page=spinBox] .actions,#panel[data-page=kit] .actions{margin-top:12px}
+#panel[data-page=kit] .actions{margin-top:12px}
 @media (max-width:640px){
   #panel[data-page=settings],#panel[data-page=kit]{padding:10px 10px 14px}
   #panel[data-page=settings]{width:97vw}
@@ -356,14 +343,6 @@ dialog p{font-size:15px;line-height:1.8}
 #methods button[aria-pressed=true]{color:#172f45;background:#ffdc56;box-shadow:inset 0 -3px #e99d20}
 #methods button:disabled{cursor:default;opacity:.74}
 #hint,#power{inset:auto 0 8px;font-size:clamp(13px,1.24vw,19px)}
-#panel[data-page=spotBox]{width:min(490px,96vw);padding:16px 20px}
-#target{width:100%;height:auto;display:block;background:#e0ece8;border:2px solid #446675;border-radius:16px;touch-action:none;cursor:crosshair}
-#targetNote{font-size:14px;color:#204755;margin:9px 0 0}
-#targetNote b{background:#ffdd66;color:var(--ink);padding:2px 6px;border-radius:4px}
-#spotBox p,#targetTitle{font-size:14px;margin:9px 0}
-#targetTitle{color:#075680}
-#easySpin{margin-top:12px}
-#easySpin button{background:#ffe591}
 #methods button:focus-visible{outline-color:white}
 #stages{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 #stages button{font-size:13px;min-width:0;padding:3px;gap:2px}
@@ -377,8 +356,6 @@ dialog p{font-size:15px;line-height:1.8}
   #stages button{font-size:11px}
   #arenas #stages canvas{height:clamp(34px,5.95vh,51px)}
   #pages #stageNote{font-size:12px}
-  #points button,#targetNote,#spotBox p{font-size:12px}
-  #panel[data-page=spotBox]{padding:12px}
   #duel{gap:3px}
   #duel button{font-size:clamp(9px,2.63vw,12px);padding:0}
 }
@@ -398,7 +375,6 @@ dialog p{font-size:15px;line-height:1.8}
   #stages{grid-template-columns:repeat(5,minmax(0,1fr))}
   #stages button{font-size:10px}
   #match #duel button{font-size:10px}
-  #target{max-width:270px;margin:auto}
 }
 @media (min-aspect-ratio:4/5) and (min-width:641px) and (min-height:541px){
   h1{position:relative;top:1px;transform:rotate(-3deg)}

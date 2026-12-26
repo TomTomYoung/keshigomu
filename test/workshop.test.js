@@ -22,10 +22,10 @@ function distance(type,id=0){
   if(type)m.stage.zones=[{x:474,y:450,rx:105,ry:75,type}];
   go(m);return p.x-365;
 }
-test('30 new profiles include 14 new erasers and solid outline data',()=>{
+test('31 new profiles include 14 new erasers and solid outline data',()=>{
   assert.equal(R.list.filter(p=>p.group===11).length,15);
   const names=new Set(R.list.map(p=>p.name));
-  assert.equal(names.size,178);
+  assert.equal(names.size,179);
   for(const {id} of R.list.slice(148)){
     const m=pair(id),[p]=m.pieces;
     assert.ok(p.inertia>0&&p.model&&p.trait);
@@ -86,9 +86,10 @@ test('each roster entry accepts the projected tap including soft, cut and concav
     assert.ok(Number.isFinite(p.vx+p.vy+p.spin),name);
   }
 });
-test('water, sand, fire, and glue modify travel on identical shots',()=>{
+test('water, sand and glue modify travel, fire consumes material on identical shots',()=>{
   const dry=distance();
-  assert.ok(distance('water')>dry*1.45);assert.ok(distance('fire')>dry*1.52);
+  assert.ok(distance('water')>dry*1.45);const m=pair();m.stage.zones=[{x:474,y:450,rx:105,ry:75,type:'fire'}];
+  go(m);assert.ok(m.pieces[0].damage>.2&&m.pieces[0].mass<1);
   assert.ok(distance('sand')<dry*.4);assert.ok(distance('glue')<dry*.33);
 });
 test('magnetic field bends a ferrous shot, not aluminium or brass, and also bends its preview',()=>{
