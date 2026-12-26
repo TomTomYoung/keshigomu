@@ -182,7 +182,59 @@ const Roster=(()=>{
     const drag=.55+grip*.92;
     list.push({id,name,group,hx,hy,r,mass,bounce,drag,soft});
   }
-  const featured=[0,116,11,12,84,2,53,111,8,9,146,147,119,117,124,134,142,144];
+  // Coordinates are measured from the centre of mass. A sleeve, iron core
+  // or weight can move it away from the centre of the visible outline.
+  groups.push('消しゴム','ゴム・樹脂','金属','キャップ・のり');
+  list[0].group=11;list[119].magnet=1;list[119].group=13;list[119].trait='磁石に引かれる';list[120].group=12;
+  function part(name,group,model,shape,hx,hy,mass,bounce,drag,color,trait,extra={}){
+    const id=list.length,r=shape==='disc'?hx:0;
+    const p={id,name,group,model,shape,hx,hy,r,mass,bounce,drag,color,trait,soft:.07,cx:0,cy:0,...extra};
+    const X=hx,Y=hy;
+    if(shape==='tri')p.hulls=[[[0,-Y],[X,Y],[-X,Y]]];
+    if(shape==='hex')p.hulls=[[[-X,0],[-X*.58,-Y],[X*.58,-Y],[X,0],[X*.58,Y],[-X*.58,Y]]];
+    if(shape==='cut')p.hulls=[[[-X,-Y],[X*.41,-Y],[X,Y*.12],[X,Y],[-X,Y]]];
+    if(shape==='L')p.hulls=[[[-X,-Y],[-.28*X,-Y],[-.28*X,Y],[-X,Y]],[[-.28*X,Y*.26],[X,Y*.26],[X,Y],[-.28*X,Y]]];
+    if(shape==='diamond')p.hulls=[[[0,-Y],[X,0],[0,Y],[-X,0]]];
+    if(shape==='wedge')p.hulls=[[[-X,-Y],[X,-Y*.3],[X,Y*.3],[-X,Y]]];
+    if((p.cx||p.cy)&&!p.hulls&&!r)p.hulls=[[[-X,-Y],[X,-Y],[X,Y],[-X,Y]]];
+    if(p.hulls)p.hulls=p.hulls.map(poly=>poly.map(([x,y])=>[x-p.cx,y-p.cy]));
+    list.push(p);
+  }
+  const er=(name,shape,x,y,m,b,d,col,trait,opts)=>part(name,11,'eraser',shape,x,y,m,b,d,col,trait,opts);
+  er('極細消しゴム','box',85,15,.46,.6,.86,'#258795','細い隙間を通せる');
+  er('ジャンボ消しゴム','box',86,54,1.84,.52,1.24,'#303f8d','大きくて重い');
+  er('ミニ消しゴム','box',39,24,.35,.65,.8,'#ef5a74','軽くて速い');
+  er('正方形消しゴム','box',53,53,1.15,.69,1.06,'#279d76','四隅で回転を狙う');
+  er('丸消しゴム','disc',51,51,.83,.77,.78,'#44a99e','なめらかに転がる');
+  er('三角消しゴム','tri',65,52,.81,.62,.92,'#ef9646','頂点で弾く',{cy:17});
+  er('六角消しゴム','hex',68,49,1.04,.72,.88,'#695abc','六面で跳ね返す');
+  er('Ｌ字消しゴム','L',60,53,.82,.5,1.02,'#298ccb','内角に引っ掛ける',{cx:-14,cy:12});
+  er('角欠け消しゴム','cut',67,40,.88,.56,1.02,'#716dbf','斜面で受け流す',{cx:-6,cy:3});
+  er('砂消しゴム','box',68,35,1.26,.29,1.8,'#a35636','高摩擦で止まる');
+  er('透明消しゴム','box',70,33,.81,.73,.54,'#00aeca','よく滑る',{clear:true});
+  er('片重り消しゴム','box',77,36,1.38,.62,.93,'#215692','鉄芯が右に偏る',{cx:32,magnet:.72});
+  er('くさび消しゴム','wedge',73,42,.79,.67,.84,'#c74a68','太い側が重い',{cx:-13});
+  er('ひし形消しゴム','diamond',75,46,.7,.78,.95,'#177973','鋭角が回り込む');
+  const rubber=(n,x,m,b,d,c,t,extra)=>part(n,12,'rubber','disc',x,x,m,b,d,c,t,{soft:.73,...extra});
+  rubber('スーパーボール',44,.55,.99,.62,'#e44064','高反発で跳ねる');
+  rubber('シリコンゴム',55,1.14,.34,1.69,'#5e818e','衝撃を吸収');
+  rubber('スポンジゴム',49,.36,.42,1.32,'#eaaa3e','軽くてつぶれる');
+  part('防振ゴム',12,'pad','box',58,43,1.67,.08,2.22,'#27384c','ほとんど弾まない',{soft:.49});
+  part('フッ素樹脂',12,'pad','disc',52,52,.89,.53,.24,'#d7ebef','超低摩擦');
+  const metal=(n,shape,x,y,m,b,d,c,t,magnet,cx=0)=>part(n,13,'metal',shape,x,y,m,b,d,c,t,{magnet,cx,soft:0});
+  metal('鉄の円盤','disc',53,53,2.18,.55,.8,'#758796','磁石に強く引かれる',1.4);
+  metal('六角ナット','hex',59,49,1.92,.64,.86,'#597288','鉄製・磁力が効く',1.15);
+  metal('アルミ板','box',71,40,.94,.65,.52,'#9ebdca','軽量・非磁性',0);
+  metal('真鍮のおもり','disc',55,55,2.56,.37,1.18,'#c7903f','重く動きにくい',0);
+  metal('銅の延べ棒','box',73,30,2.22,.48,.83,'#c97755','細身・非磁性',0);
+  metal('偏心鉄板','box',72,36,2.05,.57,.76,'#465a71','左側に鉄のおもり',1.25,-29);
+  part('ペットボトルの蓋',14,'cap','disc',48,48,.31,.8,.48,'#159aae','軽くて遠くまで滑る');
+  part('逆さの蓋',14,'cap','disc',48,48,.31,.66,.92,'#ea624b','縁が机に触れる',{open:true});
+  part('王冠キャップ',14,'cap','disc',45,45,.51,.72,.67,'#e8b73b','鉄製・磁力が効く',{magnet:1.1});
+  part('スティックのり',14,'glue','box',70,28,1.08,.31,1.37,'#6d51af','粘着の跡が残る',{trail:'glue',cx:-9});
+  part('ろうそく',14,'wax','box',64,25,.71,.43,.64,'#e4ba5f','滑るろうの跡が残る',{trail:'wax'});
+  list[116].trail='slime';
+  const featured=[0,159,153,155,173,162,167,169,172,166,176,177,148,149,152,116,11,12,84,2,53,111,8,9,146,147,119,117,124,134,142,144];
   return {groups,list,featured};
 })();
 if(typeof module!=='undefined')module.exports=Roster;

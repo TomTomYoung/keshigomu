@@ -15,7 +15,9 @@ const Extras=(()=>{
   }
   function fixture(c,b){
     c.save();c.translate(b.x,b.y);c.rotate(b.a);
-    if(b.kind==='pencil'){
+    if(['case','clip','roll','sharpener'].includes(b.kind)){
+      Supplies.fixture(c,b);
+    }else if(b.kind==='pencil'){
       rect(c,-127,-12,248,34,7,'#6f351761');
       rect(c,-127,-16,222,32,5,'#ffad12','#854617',2);
       rect(c,-90,-14,183,6,1,'#ffe68f');
@@ -78,6 +80,7 @@ const Extras=(()=>{
         c.restore();
       }
     }
+    for(const z of s.zones)Supplies.terrain(c,z,mini);
     for(const hole of s.holes){
       const {x,y,r}=hole;
       disk(c,x,y,r+3,'#66331d','#fff5be',4);

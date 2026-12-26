@@ -3,7 +3,7 @@ const Menu=(()=>{
   const $=id=>document.getElementById(id);
   const winText={all:'相手を全員落とせば一本。',captain:'相手の大将（1番）を落とせば一本。',first:'相手を誰か1人落とせば一本。'};
   const keys=Object.keys(Skills);
-  const preset={none:[],tech:keys.slice(0,4),items:keys.slice(4),all:keys};
+  const preset={none:[],tech:keys.slice(0,3),items:keys.slice(3),all:keys};
   const rubbers=[Art.eraser(0),Art.eraser(1)];
   let form,side,slot;
   function init(){
@@ -29,7 +29,11 @@ const Menu=(()=>{
       if(!el.offsetWidth)return;
       const c=el.getContext('2d'),id=Number(el.dataset.pic);
       c.clearRect(0,0,120,120);
-      if(Curd.level(id)){
+      if(Roster.list[id].model){
+        const p=Roster.list[id],scale=53/Math.max(p.hx,p.hy);
+        c.save();c.translate(60,58);c.rotate(-.15);c.scale(scale,scale);c.translate(p.cx,p.cy);
+        Supplies.draw(c,p);c.restore();
+      }else if(Curd.level(id)){
         c.save();c.translate(60,60);c.scale(.78,.78);c.rotate(-.19);
         TofuArt.draw(c,Curd.init({...Roster.list[id]}),-.19);c.restore();
       }else if(['slime','pudding','strand','egg','konjac'].includes(Soft.kind(id))){
@@ -57,7 +61,7 @@ const Menu=(()=>{
     mark('players',form.mode);mark('levels',form.level);mark('sizes',form.size);mark('goals',form.goal);
     for(const b of $('levels').children)b.disabled=form.mode==='local';
     const blue=form.sides[0][0],red=form.sides[1][0];
-    mark('duel',form.size>1?'':blue===116&&red===84?'soft':blue===11&&red===12?'tofu':!blue&&!red?'rubber':'');
+    mark('duel',form.size>1?'':blue===159&&red===173?'core':blue===116&&red===84?'soft':blue===11&&red===12?'tofu':!blue&&!red?'rubber':'');
     const s=Arenas[form.arena];
     const win={all:'全滅戦',first:'先落とし',captain:'大将戦'}[form.win];
     const tech=form.allowed.filter(key=>preset.tech.includes(key)).length;
@@ -69,7 +73,7 @@ const Menu=(()=>{
   }
   buttons('duel',v=>{
     form.size=1;slot=0;
-    const pair=v==='tofu'?[11,12]:v==='soft'?[116,84]:[0,0];
+    const pair=v==='core'?[159,173]:v==='tofu'?[11,12]:v==='soft'?[116,84]:[0,0];
     form.sides.forEach((team,side)=>{
       const slot=team.indexOf(pair[side]);
       if(slot>0)team[slot]=team[0];
@@ -118,7 +122,7 @@ const Menu=(()=>{
       const trait={slime:'伸びて衝撃を吸収',pudding:'上面が遅れて揺れる',konjac:'強い弾力',strand:'束がほぐれる',
         egg:'黄身が破れる',mochi:'粘って伸びる',foam:'押すとへこむ',paste:'弾力があり裂けにくい',veg:'強打で欠ける',
         jelly:'震えてちぎれる',cream:'つぶれやすい',ball:'弾んで復元',glass:'強打で割れる',rigid:'硬い駒'};
-      $('stats').firstElementChild.textContent+='　'+trait[Soft.kind(p.id)];
+      $('stats').firstElementChild.textContent+='　'+(p.trait||trait[Soft.kind(p.id)]);
     }
     mark('entries',p.id);paintIcons();
   }
@@ -186,6 +190,7 @@ const Menu=(()=>{
       if(!armed||!ready())return;
       armed=false;done({key:'spin',left:loads[0],right:loads[1],release:sign,braced:held.size===2});
     }
+    buttons('easySpin',v=>{loads[0]=loads[1]=.82;release(+v);});
     buttons('release',v=>release(+v));
     thumbs.forEach(b=>{
       b.classList.remove('pressed');

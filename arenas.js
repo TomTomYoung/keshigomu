@@ -8,9 +8,15 @@ const Arenas=(()=>{
     ['ピンボール','ゴムバンパーが強く弾き返す。',1180,732],
     ['落とし穴','中心が丸い穴に入っても落下。穴の手前で止めよう。',1100,682],
     ['山なりの机','中央の尾根から両端へ下る。動く向きに注意。'],
-    ['実験室','広い傾斜台にバンパーと穴。反射と飛び越しを使おう。',1400,868]
+    ['実験室','広い傾斜台にバンパーと穴。反射と飛び越しを使おう。',1400,868],
+    ['文房具の山','筆箱と定規で反射。鉛筆削りやクリップにもぶつかる。',1400,868],
+    ['水びたし','水を踏むと滑り、火の加速が消える。',1140,706],
+    ['火の道','炎に入ると加速。飛び出しに注意。',1250,775],
+    ['砂場','砂の上では急減速し、回転も弱まる。',1160,720],
+    ['磁石の机','鉄・鋼・鉄芯入りだけが磁石に引かれる。',1300,806],
+    ['工作室','水は滑り、火は加速。砂とのりで減速し、磁石は鉄を引く。',1440,894]
   ];
-  const list=items.map(([name,desc,w=1000,h=620],id)=>({id,name,desc,w,h,friction:id===4?.54:1,blocks:[],holes:[]}));
+  const list=items.map(([name,desc,w=1000,h=620],id)=>({id,name,desc,w,h,friction:id===4?.54:1,blocks:[],holes:[],zones:[]}));
   function add(id,kind,x,y,angle=0) {
     const s=list[id],r=kind==='pencil'?0:kind==='bumper'?41:36;
     s.blocks.push({x:s.w*x,y:s.h*y,a:angle,kind,hx:r||128,hy:r||16,r});
@@ -20,10 +26,32 @@ const Arenas=(()=>{
   for(const pos of [[.43,.27],[.57,.73],[.5,.50]])list[6].holes.push({x:1100*pos[0],y:682*pos[1],r:54});
   list[8].holes=[{x:700,y:230,r:73},{x:700,y:638,r:73}];
   add(8,'bumper',.39,.47);add(8,'bumper',.61,.53);
+  function stationery(id,kind,x,y,a,hx,hy,r=0){
+    const s=list[id];s.blocks.push({x:x*s.w,y:y*s.h,a,hx,hy,r,kind});
+  }
+  stationery(9,'case',.465,.205,.16,136,47);
+  stationery(9,'sharpener',.61,.43,-.31,51,41);
+  stationery(9,'ruler',.54,.78,-.31,126,20);
+  stationery(9,'clip',.385,.60,.36,43,34);
+  stationery(9,'roll',.63,.9,0,45,45,45);
+  stationery(14,'sharpener',.5,.15,.17,51,41);
+  stationery(14,'case',.49,.84,-.1,136,47);
+  function zone(id,type,x,y,rx,ry=rx){
+    const s=list[id];s.zones.push({type,x:x*s.w,y:y*s.h,rx,ry});
+  }
+  for(const [i,type] of ['water','fire','sand','magnet'].entries()){
+    const id=i+10,mag=i===3;
+    zone(id,type,.50,mag?.36:.5,mag?244:136,mag?244:95);
+    if(!mag){
+      zone(id,type,.36,.19,91,65);zone(id,type,.64,.81,91,65);
+    }else zone(id,type,.56,.83,185);
+  }
+  zone(14,'water',.345,.33,126,91);zone(14,'fire',.68,.34,116,86);
+  zone(14,'sand',.675,.69,117,75);zone(14,'glue',.34,.73,109,65);
+  zone(14,'magnet',.5,.5,219);
   return list;
 })();
 const Skills={
-  spin:['支点スピン','両端を引き、片側を離して回転。曲がる方向も選べる。','↻'],
   stick:['押し付け','長押しで机に密着。攻撃を休み、相手の一手に耐える。','⇣'],
   dash:['超突進','初速を1.32倍に。自分の飛び出しにも注意。','»'],
   jump:['飛び越し','前半は浮き上がり、穴や障害物、ほかの駒を飛び越す。','⤴'],
@@ -39,7 +67,26 @@ const Board=(()=>{
     if(!sizes.includes(factor))throw Error('invalid board size');
     if(factor===1)return s;
     const w=s.w*factor,h=s.h*factor;
-    const blocks=[],holes=[];
+    // The opening workbench has two long diagonal lanes through the
+    // centre and a second route along the far edges.
+    if(id===14&&factor<=3){
+      const k=factor/2.4;
+      const zones=[
+        ['water',.344,.305,199,138],['water',.66,.70,212,136],
+        ['sand',.35,.787,178,133],['sand',.61,.168,178,115],
+        ['magnet',.496,.454,315,315],['fire',.622,.415,151,110],
+        ['fire',.444,.83,143,104],['glue',.384,.56,111,86],
+        ['glue',.695,.222,102,81]
+      ].map(([type,x,y,a,b])=>({type,x:w*x,y:h*y,rx:a*k,ry:b*k}));
+      const blocks=[
+        ['case',.468,.171,.22,136,47],['case',.56,.793,-.34,136,47],
+        ['sharpener',.326,.471,.3,51,41],['sharpener',.659,.55,-.22,51,41],
+        ['ruler',.468,.688,.37,126,20],['ruler',.59,.30,-.31,126,20],
+        ['roll',.72,.837,.2,45,45],['clip',.308,.178,.35,43,34]
+      ].map(([kind,x,y,a,hx,hy])=>({kind,x:w*x,y:h*y,a,hx,hy,r:kind==='roll'?45:0}));
+      return {...s,w,h,blocks,holes:[],zones,factor};
+    }
+    const blocks=[],holes=[],zones=[];
     // Repeat terrain in the middle band. Keep lanes between clusters and
     // leave both deployment areas clear. Pencils and caps retain their size.
     const cols=factor<3?1:Math.ceil(factor*.58),rows=Math.ceil(factor*.79);
@@ -49,8 +96,9 @@ const Board=(()=>{
     for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
       for(const b of s.blocks)blocks.push(project(b,i,j));
       for(const b of s.holes)holes.push(project(b,i,j));
+      for(const z of s.zones)zones.push(project(z,i,j));
     }
-    return {...s,w,h,blocks,holes,factor};
+    return {...s,w,h,blocks,holes,zones,factor};
   }
   return {make,sizes};
 })();

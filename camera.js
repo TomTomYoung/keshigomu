@@ -107,6 +107,11 @@ const Camera=(()=>{
     const w=overview.width,h=overview.height;
     mini.fillStyle='#edc78d';mini.fillRect(0,0,w,h);
     function pt(x,y){const p=api.point(x,y);return [p.x/v.w*w,p.y/v.h*h];}
+    for(const z of stage.zones){
+      const [x,y]=pt(z.x,z.y);
+      mini.fillStyle={glue:'#9553c8',water:'#36add4',sand:'#bb7c21',fire:'#e15929',magnet:'#b44a8f'}[z.type];
+      mini.beginPath();mini.arc(x,y,Math.max(1.6,z.rx*w/v.w),0,Math.PI*2);mini.fill();
+    }
     mini.fillStyle='#513719';
     for(const b of stage.blocks.concat(stage.holes)){
       const [x,y]=pt(b.x,b.y);mini.fillRect(x-1,y-1,2.5,2.5);
@@ -147,5 +152,5 @@ const Camera=(()=>{
       c.restore();
     }
   }
-  return {init,layout,turn,center,follow,markers};
+  return {init,layout,turn,center,follow,markers,aim:()=>setPan(false)};
 })();

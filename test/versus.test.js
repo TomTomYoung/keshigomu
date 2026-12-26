@@ -19,7 +19,7 @@ function line(){
   return m;
 }
 test('all fighters can start on every stage and in every team size',()=>{
-  assert.equal(list.length,148);
+  assert.equal(list.length,178);
   for(const [id,f] of list.entries()){
     assert.equal(f.id,id);assert.ok(f.mass>0 && f.drag>0 && f.bounce>=0 && f.soft>=0);
     for(const stage of Arenas)for(let size=1;size<=4;size++){
@@ -164,7 +164,7 @@ test('ruler and tape reject overlaps, block the opponent, then expire',()=>{
     else assert.ok(q.x>640);
   }
 });
-test('AI plays legal moves across all nine arenas with each victory rule',()=>{
+test('AI plays legal moves across all arenas with each victory rule',()=>{
   let seed=8723;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   for(const {id:arena} of Arenas)for(const win of ['all','first','captain']){

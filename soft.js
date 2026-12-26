@@ -33,6 +33,8 @@ const Soft=(()=>{
     paste:[17,9,.50,1580],cream:[9,12,.76,850],veg:[23,12,.32,1250],
     ball:[29,9,.43,Infinity],glass:[36,18,.05,1910]
   };
+  family('ball',[162,163,164]);
+  family('rigid',[148,149,150,151,152,153,154,155,156,157,158,159,160,161,165,166,167,168,169,170,171,172,173,174,175,176,177]);
   function kind(id){return tofu.level(id)?'tofu':map.get(id);}
   function node(x,y){return {x,y,u:x,v:y,vx:0,vy:0,remaining:1};}
   function init(p){

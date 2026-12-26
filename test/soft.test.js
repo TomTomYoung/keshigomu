@@ -27,7 +27,7 @@ test('every roster entry has an explicit physical material and a matching body',
       assert.ok(Number.isFinite(loaded.inertia));
     }else{rigid++;assert.equal(Soft.kind(id),'rigid');}
   }
-  assert.deepEqual([gel,curd,rigid],[118,21,9]);
+  assert.deepEqual([gel,curd,rigid],[121,21,36]);
 });
 test('slime stretches behind the shot, spreads across an impact and relaxes',()=>{
   const [a]=make().pieces;
@@ -100,7 +100,7 @@ test('tokoroten has eight separately bending strands',()=>{
   Soft.excite(p,0,1);
   assert.ok(Math.abs(nodes[0].x-nodes[20].x)>10);
 });
-test('nine stages × six scales × four team sizes × five openings are playable',()=>{
+test('all stages × six scales × four team sizes × five openings are playable',()=>{
   for(const stage of Arenas)for(const span of Board.sizes)for(let size=1;size<=4;size++)for(let round=0;round<5;round++){
     const m=P.create({...P.defaults(),span,arena:stage.id,size,sides:[[116,11,2,0],[84,12,111,53]]},round);
     assert.equal(m.stage.w,stage.w*span);assert.equal(m.stage.h,stage.h*span);

@@ -3,6 +3,8 @@ const Physics = (() => {
   'use strict';
   const tofu=typeof module==='undefined'?Curd:require('./curd');
   const soft=typeof module==='undefined'?Soft:require('./soft');
+  const geom=typeof module==='undefined'?Shape:require('./geometry');
+  const surface=typeof module==='undefined'?Surface:require('./surface');
   const catalog=typeof module==='undefined'?Roster:require('./roster');
   const {Arenas:stages,Skills:skills,Board:board}=typeof module==='undefined'?{Arenas,Skills,Board}:require('./arenas');
   const W=1000,H=620,A=81,B=36,CORNER=34,DT=1/180,SPEED=1660,DRAG=970;
@@ -18,8 +20,8 @@ const Physics = (() => {
   }
   function body(x,y,a,side,slot,id){
     const props=catalog.list[id];
-    const {mass,r,hx,hy}=props;
-    const inertia=mass*(r?r*r/2:(hx*hx+hy*hy)/3);
+
+    const inertia=geom.inertia(props);
     return soft.init(tofu.init({...props,inertia,x,y,a,side,slot,vx:0,vy:0,spin:0,out:false,jump:0,curve:0,glue:0,squash:0}));
   }
   function setup(round=0,config=defaults(),stage=board.make(config.arena,config.span)){
@@ -28,8 +30,8 @@ const Physics = (() => {
     const pieces=[];
     for(let side=0;side<2;side++)for(let i=0;i<size;i++){
       let x,y,a;
-      if(stage.factor && size===1){
-        const u=.22+.023*(round%3),v=[.60,.43,.52,.34,.56][round%5];
+      if((stage.factor||arena>=9) && size===1){
+        const u=(arena>=9&&!stage.factor) ? .18 : .22+.023*(round%3),v=[.60,.43,.52,.34,.56][round%5];
         x=w*(side?1-u:u);y=h*(side?1-v:v);a=coords[side*3+2];
       }else if(size===1 && ![3,5,6,8].includes(arena)){
         const index=side*3;
@@ -43,14 +45,15 @@ const Physics = (() => {
         x=side?w-inset:inset;y=side?h-row:row;
         a=side?.1:-.1;
       }
-      pieces.push(body(x,y,a,side,i,sides[side][i]));
+      const disk=body(x,y,a,side,i,sides[side][i]);
+      disk.index=pieces.length;pieces.push(disk);
     }
     return pieces;
   }
   function create(config=defaults(),round=0){
     const stage=board.make(config.arena,config.span);
     return {stage,config,pieces:setup(round,config,stage),turn:round%2,ply:0,used:[[],[]],
-      blocks:stage.blocks.map(b=>fixed(b)),traps:[],bolt:null,debris:[]};
+      blocks:stage.blocks.map(b=>fixed(b)),traps:[],bolt:null,debris:[],marks:[],effect:null};
   }
   function fixed(b){
     return {...b,vx:0,vy:0,spin:0,mass:Infinity,inertia:Infinity,fixed:true,
@@ -70,13 +73,18 @@ const Physics = (() => {
     if(stage.id===7)return [x<stage.w/2?-370:370,0];
     return [0,0];
   }
-  function move(p,stage){
+  function move(p,stage,world){
     if(p.curd)tofu.relax(p);
     if(p.gel)soft.relax(p);
     p.squash*=.94;
     const airborne=p.jump>0;
     p.jump=Math.max(0,p.jump-DT);
+    let grip=1;
     if(p.vx || p.vy){
+      if(world&&!airborne){
+        grip=surface.sample(world,p,DT);
+        surface.lay(world,p);
+      }
       if(!airborne) {
         const [gx,gy]=slope(stage,p.x);
         p.vx+=gx*DT;p.vy+=gy*DT;
@@ -87,12 +95,12 @@ const Physics = (() => {
         [p.vx,p.vy]=[p.vx*c-p.vy*s,p.vx*s+p.vy*c];
       }
       const speed=Math.hypot(p.vx,p.vy);
-      const drag=airborne?80:DRAG*p.drag*stage.friction;
+      const drag=airborne?80:DRAG*p.drag*stage.friction*grip;
       const f=speed?Math.max(0,1-drag*DT/speed):0;
       p.x+=p.vx*DT*(1+f)/2;p.y+=p.vy*DT*(1+f)/2;
       p.vx*=f;p.vy*=f;
     }
-    const spin=Math.sign(p.spin)*Math.max(0,Math.abs(p.spin)-DT*(p.chunk?32:p.curve?14:8)*Math.max(.82,p.drag));
+    const spin=Math.sign(p.spin)*Math.max(0,Math.abs(p.spin)-DT*(p.chunk?32:p.curve?14:8)*Math.max(.82,p.drag)*(airborne?1:p.groundSpin||1));
     p.a+=(spin+p.spin)*DT/2;
     p.spin=spin;
   }
@@ -118,6 +126,7 @@ const Physics = (() => {
     return {nx:c*fx-s*fy,ny:s*fx+c*fy,depth,x:p.x+c*u-s*v,y:p.y+s*u+c*v};
   }
   function contact(p,q) {
+    if(p.hulls||q.hulls)return geom.contact(p,q);
     if(p.curd||q.curd||p.gel||q.gel)return tofu.contact(p,q);
     const dx=q.x-p.x,dy=q.y-p.y;
     const reach=p.hx+p.hy+q.hx+q.hy;
@@ -203,6 +212,9 @@ const Physics = (() => {
       const b=(q.gel?soft:tofu).hit(q,hit,-1,force,approach,world);
       hit.broken=a||b;
     }
+    if(world&&(p.chunk||q.chunk)){
+      surface.cushion(world,p,q,approach);surface.cushion(world,q,p,approach);
+    }
     return approach;
   }
   function step(pieces,onHit,onFall,world){
@@ -210,9 +222,9 @@ const Physics = (() => {
     const live=world?.debris.length?[...pieces,...world.debris]:world?.bolt?pieces.slice():pieces;
     if(world?.bolt)live.push(world.bolt);
     const initialChunks=world?.debris.length;
-    for(const p of live)if(!p.out)move(p,stage);
+    for(const p of live)if(!p.out)move(p,stage,world);
     function collide(p,q){
-      if(q.fixed && (Math.abs(p.x-q.x)>p.hx+p.hy+q.hx+q.hy+30||
+      if(q.fixed && !p.hulls && (Math.abs(p.x-q.x)>p.hx+p.hy+q.hx+q.hy+30||
         Math.abs(p.y-q.y)>p.hx+p.hy+q.hx+q.hy+30))return;
       if(p.curd||q.curd||p.gel||q.gel){
         if(!(p.vx||q.vx||p.vy||q.vy||p.spin||q.spin||p.curd?.active||q.curd?.active||p.gel?.active||q.gel?.active))return;
@@ -250,6 +262,23 @@ const Physics = (() => {
             const q=all[j];if(q.out)continue;
             const h=contact(p,q);
             if(!h||h.depth<.003)continue;
+            // A crumb wedged between a glued piece and another surface
+            // can cycle between two normals. Find its closest free position
+            // without applying another impulse or moving a pinned body.
+            const crumb=p.chunk?p:q.chunk?q:null;
+            if(pass===32&&crumb&&!crumb.glue&&h.depth>.15){
+              const x=crumb.x,y=crumb.y;
+              let free=false;
+              for(let r=1;r<=48&&!free;r+=1.5)for(let k=0;k<24;k++){
+                const t=k*Math.PI/12;
+                crumb.x=x+r*Math.cos(t);crumb.y=y+r*Math.sin(t);
+                if(all.every(o=>o===crumb||o.out||!contact(crumb,o))){
+                  free=true;break;
+                }
+              }
+              if(free)continue;
+              crumb.x=x;crumb.y=y;
+            }
             depth=Math.max(depth,h.depth);
             if(pass<4)resolve(p,q,h,world);
             else{
@@ -287,7 +316,7 @@ const Physics = (() => {
     return lost[0]&&lost[1]?'draw':lost[0]?1:lost[1]?0:null;
   }
   function available(m,key){
-    return key==='normal'||(m.config.allowed.includes(key)&&!m.used[m.turn].includes(key)&&Object.hasOwn(skills,key));
+    return ['normal','spin','spot'].includes(key)||(m.config.allowed.includes(key)&&!m.used[m.turn].includes(key)&&Object.hasOwn(skills,key));
   }
   function marker(m,key,x,y,a=0){
     const r=key==='tape'?56:0;
@@ -305,6 +334,12 @@ const Physics = (() => {
     const {i,key='normal',angle=0,power=1}=action,p=m.pieces[i];
     if(!p||p.out||p.side!==m.turn||!available(m,key)||m.moving)return false;
     if(!Number.isFinite(angle)||!Number.isFinite(power)||power<0||power>1)return false;
+    if(key==='spot'){
+      const at=action.spot;
+      if(!at||!Number.isFinite(at.x)||!Number.isFinite(at.y))return false;
+      const hit=geom.spot(p,at.x,at.y);
+      if(!hit||distance(at,hit)>.1)return false;
+    }
     if(key==='spin'&&(![-1,1].includes(action.release)||
       ![action.left,action.right].every(t=>Number.isFinite(t)&&t>=.18&&t<=1)))return false;
     if(key==='ruler'||key==='tape'){
@@ -323,6 +358,15 @@ const Physics = (() => {
       m.bolt=dart;
     }else{
       shoot(p,angle,power);
+      // Offset impulses split the same energy budget between translation
+      // and rotation. The signed lever is zero on a line through the mass centre.
+      if(key==='spot'||(key==='normal'&&(p.cx||p.cy))){
+        const at=key==='spot'?action.spot:{x:-p.cx,y:-p.cy};
+        const r=geom.lever(p,at,angle),k=1/Math.sqrt(1+r*r*p.mass/p.inertia);
+        p.vx*=k;p.vy*=k;
+        p.spin=clamp(Math.hypot(p.vx,p.vy)*r*p.mass/p.inertia,-30,30);
+        p.curve=.018+.012*p.soft;
+      }
       let factor=1;
       if(key==='dash')factor=1.32;
       if(key==='jump')p.jump=.18+.12*power;
@@ -339,7 +383,8 @@ const Physics = (() => {
       if(p.gel)soft.excite(p,angle,power*factor,action.spot);
       else tofu.kick(p,angle,power*factor);
     }
-    if(key!=='normal')m.used[m.turn].push(key);
+    if(Object.hasOwn(skills,key))m.used[m.turn].push(key);
+    m.effect=null;
     m.moving=true;m.ticks=0;
     return true;
   }
@@ -359,7 +404,7 @@ const Physics = (() => {
   }
   function finish(m){
     const winner=outcome(m.pieces,m.config.win);
-    m.turn=1-m.turn;m.ply++;m.bolt=null;m.moving=false;
+    m.turn=1-m.turn;m.ply++;surface.next(m);m.bolt=null;m.moving=false;
     m.blocks=m.blocks.filter(b=>b.side!==m.turn);
     m.traps=m.traps.filter(b=>b.side!==m.turn);
     for(const p of m.pieces){
@@ -375,7 +420,7 @@ const Physics = (() => {
     return copy;
   }
   function cloneWorld(m){
-    return {...m,pieces:m.pieces.map(soft.copy),debris:m.debris.map(soft.copy),blocks:m.blocks.map(b=>({...b})),traps:m.traps.map(b=>({...b})),used:m.used.map(a=>a.slice())};
+    return {...m,marks:m.marks.slice(),pieces:m.pieces.map(soft.copy),debris:m.debris.map(soft.copy),blocks:m.blocks.map(b=>({...b})),traps:m.traps.map(b=>({...b})),used:m.used.map(a=>a.slice())};
   }
   // Only the free-flight portion is visible. The player still has to
   // predict the impulse, ricochets and possible friendly collisions.
@@ -385,7 +430,7 @@ const Physics = (() => {
     const p=sim.bolt||sim.pieces[action.i];
     const others=sim.pieces.filter((q,i)=>!q.out && i!==action.i).concat(sim.blocks,sim.debris);
     for(let t=0;t<540;t++){
-      move(p,sim.stage);
+      move(p,sim.stage,sim);
       if(outside(p.x,p.y,sim.stage,p.jump>0))break;
       if(!p.jump && others.some(q=>contact(p,q)))break;
       if(!p.jump && !p.projectile && sim.traps.some(b=>b.side!==p.side&&(p.gel?contact(p,b):distance(p,b)<b.r+Math.min(p.hx,p.hy))))break;
@@ -405,7 +450,7 @@ const Physics = (() => {
     const {w,h}=m.stage;
     const long=!!m.stage.factor;
     const nearest=p=>enemies.reduce((a,b)=>distance(p,a)<distance(p,b)?a:b);
-    const attacks=['normal',...['jump','bolt','spin','dash','pen'].filter(k=>available(m,k))];
+    const attacks=['normal',...['jump','bolt','spin','dash','pen','spot'].filter(k=>available(m,k))];
     let best=-Infinity,choice;
     const tries=[5,15,32][level];
     for(let n=0;n<tries;n++){
@@ -416,7 +461,9 @@ const Physics = (() => {
       const key=n<own.length?'normal':attacks[Math.floor(random()*attacks.length)];
       const power=long&&n<own.length&&dist>1550?1:clamp((.66+.39*random())*(key==='pen'?.77:key==='dash'?.86:1),.25,1);
       const action={i:m.pieces.indexOf(p),key,angle,power,release:random()<.5?1:-1,left:.8,right:.9,clicks:3};
+      if(key==='spot')action.spot=geom.spot(p,p.hx*.85,p.hy*.87*action.release);
       const result=preview(m,action);
+      if(!result)continue;
       let score=key==='normal'?25:0;
       result.forEach((r,i)=>{
         if(m.pieces[i].out)return;
