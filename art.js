@@ -311,13 +311,34 @@ const Art=(()=>{
     box(6,6,w-12,h-12,r-5,null,'#b163234a',1.6);
     screw(30,29,.36);screw(w-30,29,-.16);screw(30,h-30,-.4);screw(w-30,h-30,.6);
   }
+  let timber;
   function background(el,view){
-    const {width,height,x,y,s,tall}=view;
+    const {width,height,box,dpr}=view;
     c=el.getContext('2d',{alpha:false});
-    c.setTransform(view.dpr,0,0,view.dpr,0,0);
-    const {w,h}=view;
-    room(width,height,x,y,s*w,s*h);
-    place(x,y,0,s,()=>desk(w,h));
+    c.setTransform(dpr,0,0,dpr,0,0);
+    room(width,height,box.x,box.y,box.w,box.h);
+    // Bounded texture independent of the number of desks in a giant arena.
+    const w=view.tall?620:1000,h=view.tall?1000:620;
+    timber=canvas((w+16)*2,(h+34)*2);
+    c=timber.getContext('2d');c.setTransform(2,0,0,2,16,10);
+    desk(w,h);
+  }
+  function frame(el,view,stage){
+    const {dpr,x,y,w,h,s,zoom,box}=view;
+    const g=el.getContext('2d',{alpha:false});
+    g.setTransform(dpr,0,0,dpr,0,0);g.save();
+    g.beginPath();g.roundRect(box.x,box.y,box.w,box.h,Math.min(26,34*view.fit));g.clip();
+    g.fillStyle='#edc48f';g.fillRect(box.x,box.y,box.w,box.h);
+    const tw=(timber.width-32),th=timber.height-68;
+    g.drawImage(timber,16,10,tw,th,x,y,w*s,h*s);
+    Extras.terrain(el,view,stage);
+    g.restore();
+    if(zoom===1){
+      const extra=box.h/th*48;
+      g.drawImage(timber,16,10+th,tw,48,box.x,box.y+box.h,box.w,extra);
+    }
+    g.beginPath();g.roundRect(box.x,box.y,box.w,box.h,Math.min(26,34*view.fit));
+    g.lineWidth=2;g.strokeStyle=zoom===1?'#723b1d':'#f7f4d8';g.stroke();
   }
   function eraser(player){
     const el=canvas(570,324);
@@ -362,5 +383,5 @@ const Art=(()=>{
     path('M-54 -33V31M54 -33V31',null,'#ffffff2e',1.2);
     return el;
   }
-  return {logo,background,eraser};
+  return {logo,background,frame,eraser};
 })();

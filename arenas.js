@@ -1,11 +1,11 @@
 const Arenas=(()=>{
   const items=[
     ['教室の机','いつもの一枚机。まずはここで練習。'],
-    ['大講義室','面積は約2倍。助走をつけて遠くの相手を狙おう。',1400,868],
+    ['大講義室','同じ倍率の教室の約2倍の面積。遠くの相手を狙おう。',1400,868],
     ['傾いた机','矢印の向きが下り坂。動いている駒だけが流される。'],
     ['筆箱の迷路','斜めの鉛筆と真ん中のキャップが道をふさぐ。',1160,720],
     ['氷の机','摩擦は通常の約半分。軽く弾いて飛び出しを防ごう。'],
-    ['ピンボール','5つのゴムバンパーが強く弾き返す。',1180,732],
+    ['ピンボール','ゴムバンパーが強く弾き返す。',1180,732],
     ['落とし穴','中心が丸い穴に入っても落下。穴の手前で止めよう。',1100,682],
     ['山なりの机','中央の尾根から両端へ下る。動く向きに注意。'],
     ['実験室','広い傾斜台にバンパーと穴。反射と飛び越しを使おう。',1400,868]
@@ -32,4 +32,26 @@ const Skills={
   tape:['両面テープ','相手を止める罠を置いて交代。相手の一手だけ残る。','◉'],
   bolt:['ロケット鉛筆','選手を動かさず芯を発射。命中した駒だけを押し出す。','➤']
 };
-if(typeof module!=='undefined')module.exports={Arenas,Skills};
+const Board=(()=>{
+  const sizes=[1,2,3,5,8,12];
+  function make(id,factor=1){
+    const s=Arenas[id];
+    if(!sizes.includes(factor))throw Error('invalid board size');
+    if(factor===1)return s;
+    const w=s.w*factor,h=s.h*factor;
+    const blocks=[],holes=[];
+    // Repeat terrain in the middle band. Keep lanes between clusters and
+    // leave both deployment areas clear. Pencils and caps retain their size.
+    const cols=factor<3?1:Math.ceil(factor*.58),rows=Math.ceil(factor*.79);
+    const project=(b,i,j)=>({...b,
+      x:w*(.28+.44*(i+(b.x/s.w-.5)*1.57+.5)/cols),
+      y:h*(j+b.y/s.h)/rows});
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+      for(const b of s.blocks)blocks.push(project(b,i,j));
+      for(const b of s.holes)holes.push(project(b,i,j));
+    }
+    return {...s,w,h,blocks,holes,factor};
+  }
+  return {make,sizes};
+})();
+if(typeof module!=='undefined')module.exports={Arenas,Skills,Board};

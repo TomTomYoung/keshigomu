@@ -40,6 +40,14 @@
       <button id="full" aria-label="全画面" title="全画面"><svg><use href="#expand"/></svg></button>
     </nav>
   </header>
+  <div id="camera">
+    <button id="changeBoard" title="対戦場と広さを変更"></button>
+    <button id="zoomOut" aria-label="縮小">−</button>
+    <button id="focusView" title="全体と手元を切り替える">手元</button>
+    <button id="zoomIn" aria-label="拡大">＋</button>
+    <button id="pan" aria-pressed="false" title="ドラッグで視点移動">移動</button>
+    <canvas id="overview" width="180" height="106" aria-label="全体図。タップして移動"></canvas>
+  </div>
   <footer>
     <button id="mode"><svg><use href="#gamepad"/></svg><span>対戦設定<small id="opponent"></small></span><svg class="arrow"><use href="#up"/></svg></button>
     <div id="hint" role="status"><svg><use href="#hand"/></svg><strong>青い消しゴムを引っぱって、はなそう！</strong></div>
@@ -56,6 +64,8 @@
   <h2 id="heading"></h2>
   <section id="rules" hidden>
     <p id="currentRules"></p>
+    <p>上の倍率ボタンで盤面の広さを設定。「手元」で拡大し、「全体」で戻ります。「移動」を選ぶとドラッグで見回せます。全体図を押すとその位置へ移動します。</p>
+    <p><b>素材ごとに狙い方が変わります。</b> スライムは引いた側が伸び、ぶつかると横に広がります。プリンは上面が揺れ、強打で欠けます。生卵は黄身が破れると滑りやすくなります。</p>
     <p id="curdRule"><b>豆腐は当たった場所から欠けます。</b> 最大の塊を引き続き操作できます。残った割合が小さいほど軽くなります。切れ端にもぶつかります。</p>
     <p>青と赤で一手ずつ交代。自分の駒を選び、飛ばす方向の<b>逆に引っぱって離す</b>と発射。長く引くほど強く飛びます。机の空き場所でも引けます。引き始めに戻すとキャンセル。</p>
     <p>駒の中心が机の外に出るか、穴に入ると落下。味方にも当たります。同じ一手で両軍が敗北条件を満たすと引き分け。次の一本は先攻を交代します。</p>
@@ -67,14 +77,16 @@
     <div id="pages">
       <div id="match">
         <div id="summary"></div>
-        <div id="duel" class="switches"><button value="tofu">絹ごし 対 木綿</button><button value="rubber">消しゴム同士</button></div>
+        <div id="duel" class="switches"><button value="tofu">絹ごし 対 木綿</button><button value="soft">スライム対プリン</button><button value="rubber">消しゴム同士</button></div>
         <button id="ruleSummary"></button>
         <div class="line"><b>先取本数</b><div class="switches" id="goals"><button value="1">1本</button><button value="2">2本</button><button value="3">3本</button></div></div>
         <div class="line"><b>チーム人数</b><div class="switches" id="sizes"><button value="1">1対1</button><button value="2">2対2</button><button value="3">3対3</button><button value="4">4対4</button></div></div>
         <div class="line"><b>CPUの強さ</b><div class="switches" id="levels"><button value="0">やさしい</button><button value="1">ふつう</button><button value="2">つよい</button></div></div>
         <div class="switches" id="players"><button value="cpu">CPU対戦</button><button value="local">2人対戦</button></div>
       </div>
-      <div id="arenas" hidden><div id="stages"></div><p id="stageNote"></p></div>
+      <div id="arenas" hidden>
+        <div id="sizeBar"><b>縦・横の長さ</b><span id="dimensions"></span></div>
+        <div id="spans" class="switches"></div><div id="stages"></div><p id="stageNote"></p></div>
       <div id="fighters" hidden>
         <div id="squads"></div>
         <div id="stats"></div>
@@ -110,11 +122,14 @@
 <script src="roster.js"></script>
 <script src="arenas.js"></script>
 <script src="curd.js"></script>
+<script src="soft.js"></script>
 <script src="physics.js"></script>
 <script src="art.js"></script>
 <script src="extras.js"></script>
 <script src="tofu.js"></script>
+<script src="gelart.js"></script>
 <script src="menu.js"></script>
+<script src="camera.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

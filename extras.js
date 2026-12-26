@@ -45,20 +45,31 @@ const Extras=(()=>{
   }
   function stage(c,s,mini=false){
     const {w,h,id}=s;
-    if(mini)rect(c,3,3,w-6,h-6,42,'#ffd290','#a86831',14);
+    if(mini)rect(c,3,3,w-6,h-6,42*(s.factor||1),'#ffd290','#a86831',14*(s.factor||1));
     if(id===4){
       const ice=c.createLinearGradient(0,0,w,h);ice.addColorStop(0,'#ddfbfff2');ice.addColorStop(1,'#7ed0efe0');
       rect(c,5,5,w-10,h-10,32,ice,'#f6fff7',4);
       c.save();c.clip();
-      for(let x=-400;x<w;x+=310)shape(c,'M'+x+' 0h92l440 620h-92z','#ffffff3b');
+      for(let x=-400;x<w;x+=310)shape(c,'M'+x+' 0h92l440 '+h+'h-92z','#ffffff3b');
       c.restore();
+    }
+    if(s.factor&&!mini){
+      c.save();c.strokeStyle=id===4?'#206c8930':'#7d461631';c.lineWidth=2.6;
+      c.setLineDash([16,11]);c.beginPath();
+      for(let i=1;i<s.factor;i++){
+        const xx=i*w/s.factor,yy=i*h/s.factor;
+        c.moveTo(xx,0);c.lineTo(xx,h);c.moveTo(0,yy);c.lineTo(w,yy);
+      }
+      c.stroke();c.restore();
     }
     if([2,7,8].includes(id)){
       const ridge=id===7;
       const tone=c.createLinearGradient(0,0,ridge?w:0,ridge?0:h);
       tone.addColorStop(0,ridge?'#9c441e54':'#ffffde66');tone.addColorStop(.5,'#fff7b233');tone.addColorStop(1,'#9c441e54');
       rect(c,7,7,w-14,h-14,30,tone);
-      for(const u of [.24,.5,.76])for(const v of [.18,.48,.78]){
+      const reps=s.factor||1;
+      const grid=reps>1?Array.from({length:2*reps},(_,i)=>(i+.5)/(2*reps)):[.24,.5,.76];
+      for(const u of grid)for(const v of grid){
         if(ridge&&u===.5)continue;
         c.save();c.translate(w*u,h*v);
         if(ridge)c.rotate(u<.5?Math.PI/2:-Math.PI/2);
@@ -82,7 +93,7 @@ const Extras=(()=>{
     }
     for(const b of s.blocks)fixture(c,b);
     if(mini){
-      for(let i=0;i<2;i++)disk(c,w*(i?.81:.19),h*(i?.34:.66),62,i?'#e54337':'#127bea','#fffdf0',10);
+      for(let i=0;i<2;i++)disk(c,w*(i?.81:.19),h*(i?.34:.66),57*(s.factor||1),i?'#e54337':'#127bea','#fffdf0',10*(s.factor||1));
     }
   }
   function terrain(el,view,s){
@@ -91,8 +102,9 @@ const Extras=(()=>{
     if(view.tall){c.translate(0,s.w);c.rotate(-Math.PI/2);}
     stage(c,s);c.restore();
   }
-  function preview(canvas,id){
-    const s=Arenas[id],c=canvas.getContext('2d');
+  function preview(canvas,id,span=1){
+    canvas.dataset.span=span;
+    const s=Board.make(id,span),c=canvas.getContext('2d');
     canvas.width=360;canvas.height=220;
     const k=Math.min(360/s.w,220/s.h)*(id===1||id===8?.99:.84);
     c.translate((360-k*s.w)*.5,(220-k*s.h)*.5);

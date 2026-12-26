@@ -7,8 +7,8 @@ const Menu=(()=>{
   const rubbers=[Art.eraser(0),Art.eraser(1)];
   let form,side,slot;
   function init(){
+    $('spans').innerHTML=Board.sizes.map(n=>'<button value="'+n+'">'+n+'倍</button>').join('');
     $('stages').innerHTML=Arenas.map(a=>'<button value="'+a.id+'"><canvas></canvas>'+a.name+'</button>').join('');
-    [...$('stages').children].forEach((b,i)=>Extras.preview(b.querySelector('canvas'),i));
     $('group').innerHTML=['おすすめ','全選手',...Roster.groups].map((n,i)=>'<option value="'+(i-2)+'">'+n+'</option>').join('');
     $('atlas').addEventListener('load',paintIcons);
   }
@@ -32,14 +32,17 @@ const Menu=(()=>{
       if(Curd.level(id)){
         c.save();c.translate(60,60);c.scale(.78,.78);c.rotate(-.19);
         TofuArt.draw(c,Curd.init({...Roster.list[id]}),-.19);c.restore();
+      }else if(['slime','pudding','strand','egg','konjac'].includes(Soft.kind(id))){
+        c.save();c.translate(60,63);c.scale(.91,.91);c.rotate(-.13);
+        GelArt.draw(c,Soft.init({...Roster.list[id],inertia:1}),-.13);c.restore();
       }else if(id)Extras.food(c,id,60,60,120,120);
       else c.drawImage(rubbers[el.dataset.side],0,26,120,68);
     });
   }
-  function open(config,mode,level){
+  function open(config,mode,level,page='match'){
     form={...structuredClone(config),mode,level};side=slot=0;
     $('group').value='-2';$('search').value='';
-    tab('match');return form;
+    tab(page);return form;
   }
   function tab(id){
     for(const page of $('pages').children)page.hidden=page.id!==id;
@@ -54,19 +57,24 @@ const Menu=(()=>{
     mark('players',form.mode);mark('levels',form.level);mark('sizes',form.size);mark('goals',form.goal);
     for(const b of $('levels').children)b.disabled=form.mode==='local';
     const blue=form.sides[0][0],red=form.sides[1][0];
-    mark('duel',form.size>1?'':blue===11&&red===12?'tofu':!blue&&!red?'rubber':'');
+    mark('duel',form.size>1?'':blue===116&&red===84?'soft':blue===11&&red===12?'tofu':!blue&&!red?'rubber':'');
     const s=Arenas[form.arena];
     const win={all:'全滅戦',first:'先落とし',captain:'大将戦'}[form.win];
     const tech=form.allowed.filter(key=>preset.tech.includes(key)).length;
     $('ruleSummary').textContent=win+'　技 '+tech+'種・道具 '+(form.allowed.length-tech)+'種　変更 ›';
-    $('summary').innerHTML='<button class="sample" value="arenas"><canvas></canvas>'+s.name+'</button>'+
+    $('summary').innerHTML='<button class="sample" value="arenas"><canvas></canvas>'+s.name+'　'+form.span+'倍</button>'+
       form.sides.map((ids,i)=>'<button class="squadMini" value="'+i+'"><b>'+['青','赤'][i]+'</b>'+
          ids.slice(0,form.size).map(id=>icon(id,i)).join('')+'</button>').join('');
-    Extras.preview($('summary').querySelector('canvas'),s.id);paintIcons();
+    Extras.preview($('summary').querySelector('canvas'),s.id,form.span);paintIcons();
   }
   buttons('duel',v=>{
     form.size=1;slot=0;
-    form.sides[0][0]=v==='tofu'?11:0;form.sides[1][0]=v==='tofu'?12:0;
+    const pair=v==='tofu'?[11,12]:v==='soft'?[116,84]:[0,0];
+    form.sides.forEach((team,side)=>{
+      const slot=team.indexOf(pair[side]);
+      if(slot>0)team[slot]=team[0];
+      team[0]=pair[side];
+    });
     match();
   });
   $('ruleSummary').onclick=()=>tab('laws');
@@ -82,8 +90,15 @@ const Menu=(()=>{
   for(const [container,key] of Object.entries({players:'mode',levels:'level',sizes:'size',goals:'goal'})){
     buttons(container,v=>{form[key]=key==='mode'?v:Number(v);slot=Math.min(slot,form.size-1);match();});
   }
+  buttons('spans',v=>{form.span=Number(v);arenas();});
   function arenas(){
-    mark('stages',form.arena);$('stageNote').textContent=Arenas[form.arena].desc;
+    const s=Board.make(form.arena,form.span);
+    mark('spans',form.span);
+    $('dimensions').textContent=s.w.toLocaleString('ja-JP')+' × '+s.h.toLocaleString('ja-JP')+'　面積 '+form.span**2+'倍';
+    for(const [id,el] of [...$('stages').querySelectorAll('canvas')].entries()){
+      if(el.dataset.span!==String(form.span))Extras.preview(el,id,form.span);
+    }
+    mark('stages',form.arena);$('stageNote').textContent=s.desc;
   }
   buttons('stages',v=>{form.arena=+v;arenas();});
   function squads(){
@@ -98,6 +113,12 @@ const Menu=(()=>{
     if(Curd.level(p.id)){
       const [hard]=Curd.level(p.id);
       $('stats').firstElementChild.textContent+='　'+(hard<.36?'やわらかく欠けやすい':hard>.61?'硬く崩れにくい':'適度な弾力');
+    }
+    else{
+      const trait={slime:'伸びて衝撃を吸収',pudding:'上面が遅れて揺れる',konjac:'強い弾力',strand:'束がほぐれる',
+        egg:'黄身が破れる',mochi:'粘って伸びる',foam:'押すとへこむ',paste:'弾力があり裂けにくい',veg:'強打で欠ける',
+        jelly:'震えてちぎれる',cream:'つぶれやすい',ball:'弾んで復元',glass:'強打で割れる',rigid:'硬い駒'};
+      $('stats').firstElementChild.textContent+='　'+trait[Soft.kind(p.id)];
     }
     mark('entries',p.id);paintIcons();
   }

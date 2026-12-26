@@ -2,8 +2,9 @@
 const Physics = (() => {
   'use strict';
   const tofu=typeof module==='undefined'?Curd:require('./curd');
+  const soft=typeof module==='undefined'?Soft:require('./soft');
   const catalog=typeof module==='undefined'?Roster:require('./roster');
-  const {Arenas:stages,Skills:skills}=typeof module==='undefined'?{Arenas,Skills}:require('./arenas');
+  const {Arenas:stages,Skills:skills,Board:board}=typeof module==='undefined'?{Arenas,Skills,Board}:require('./arenas');
   const W=1000,H=620,A=81,B=36,CORNER=34,DT=1/180,SPEED=1660,DRAG=970;
   const cross=(x,y,u,v)=>x*v-y*u;
   const clamp=(n,l,h)=>Math.max(l,Math.min(n,h));
@@ -13,28 +14,32 @@ const Physics = (() => {
     [251,225,.38,741,380,-.18],[408,467,-.30,597,140,.34],[269,364,.06,770,270,-.47]
   ];
   function defaults(){
-    return {arena:0,size:1,goal:3,win:'all',sides:[[0,11,116,84],[0,2,111,53]],allowed:Object.keys(skills)};
+    return {arena:0,span:1,size:1,goal:3,win:'all',sides:[[0,11,116,84],[0,2,111,53]],allowed:Object.keys(skills)};
   }
   function body(x,y,a,side,slot,id){
     const props=catalog.list[id];
     const {mass,r,hx,hy}=props;
     const inertia=mass*(r?r*r/2:(hx*hx+hy*hy)/3);
-    return tofu.init({...props,inertia,x,y,a,side,slot,vx:0,vy:0,spin:0,out:false,jump:0,curve:0,glue:0,squash:0});
+    return soft.init(tofu.init({...props,inertia,x,y,a,side,slot,vx:0,vy:0,spin:0,out:false,jump:0,curve:0,glue:0,squash:0}));
   }
-  function setup(round=0,config=defaults()){
-    const {size,arena,sides}=config, {w,h}=stages[arena];
+  function setup(round=0,config=defaults(),stage=board.make(config.arena,config.span)){
+    const {size,arena,sides}=config, {w,h}=stage;
     const coords=layouts[round%layouts.length];
     const pieces=[];
     for(let side=0;side<2;side++)for(let i=0;i<size;i++){
       let x,y,a;
-      if(size===1 && ![3,5,6,8].includes(arena)){
+      if(stage.factor && size===1){
+        const u=.22+.023*(round%3),v=[.60,.43,.52,.34,.56][round%5];
+        x=w*(side?1-u:u);y=h*(side?1-v:v);a=coords[side*3+2];
+      }else if(size===1 && ![3,5,6,8].includes(arena)){
         const index=side*3;
         x=coords[index]*w/W; y=coords[index+1]*h/H; a=coords[index+2];
       } else {
         // Stagger the two flanks so allies have room to rotate and launch.
         const j=([[],[0],[0,1],[1,0,2],[1,3,0,2]][size][i]+round)%size;
         const inset=(j%2?.155:.24)*w;
-        const row=size===1?h*.62:90+j*(h-180)/(size-1);
+        const edge=stage.factor?h*.15:90;
+        const row=size===1?h*.62:edge+j*(h-2*edge)/(size-1);
         x=side?w-inset:inset;y=side?h-row:row;
         a=side?.1:-.1;
       }
@@ -43,8 +48,8 @@ const Physics = (() => {
     return pieces;
   }
   function create(config=defaults(),round=0){
-    const stage=stages[config.arena];
-    return {stage,config,pieces:setup(round,config),turn:round%2,ply:0,used:[[],[]],
+    const stage=board.make(config.arena,config.span);
+    return {stage,config,pieces:setup(round,config,stage),turn:round%2,ply:0,used:[[],[]],
       blocks:stage.blocks.map(b=>fixed(b)),traps:[],bolt:null,debris:[]};
   }
   function fixed(b){
@@ -67,6 +72,7 @@ const Physics = (() => {
   }
   function move(p,stage){
     if(p.curd)tofu.relax(p);
+    if(p.gel)soft.relax(p);
     p.squash*=.94;
     const airborne=p.jump>0;
     p.jump=Math.max(0,p.jump-DT);
@@ -112,7 +118,7 @@ const Physics = (() => {
     return {nx:c*fx-s*fy,ny:s*fx+c*fy,depth,x:p.x+c*u-s*v,y:p.y+s*u+c*v};
   }
   function contact(p,q) {
-    if(p.curd||q.curd)return tofu.contact(p,q);
+    if(p.curd||q.curd||p.gel||q.gel)return tofu.contact(p,q);
     const dx=q.x-p.x,dy=q.y-p.y;
     const reach=p.hx+p.hy+q.hx+q.hy;
     if(Math.abs(dx)>reach || Math.abs(dy)>reach)return null;
@@ -167,8 +173,8 @@ const Physics = (() => {
     const rel=(u,v)=>(q.vx-p.vx-q.spin*by+p.spin*ay)*u+(q.vy-p.vy+q.spin*bx-p.spin*ax)*v;
     const approach=-rel(nx,ny);
     // The compressed side sticks until the impulse exceeds the available grip.
-    if(p.glue && approach*q.mass>p.glue){p.glue=0;tofu.release(p);}
-    if(q.glue && approach*p.mass>q.glue){q.glue=0;tofu.release(q);}
+    if(p.glue && approach*q.mass>p.glue){p.glue=0;soft.release(p);}
+    if(q.glue && approach*p.mass>q.glue){q.glue=0;soft.release(q);}
     const m1=p.glue?0:1/p.mass,m2=q.glue?0:1/q.mass;
     const i1=p.glue?0:1/p.inertia,i2=q.glue?0:1/q.inertia;
     if(!m1&&!m2)return 0;
@@ -181,19 +187,20 @@ const Physics = (() => {
       p.spin-=cross(ax,ay,u,v)*f*i1;q.spin+=cross(bx,by,u,v)*f*i2;
     }
     if(approach<=0)return 0;
-    const bounce=approach>95?(q.fixed?q.bounce:(p.bounce+q.bounce)/2):0;
+    const wet=p.gel?.type==='slime'||q.gel?.type==='slime';
+    const bounce=approach>95?(wet?.055:q.fixed?q.bounce:(p.bounce+q.bounce)/2):0;
     const force=approach*(1+bounce)/mass(nx,ny);
     impulse(nx,ny,force);
     impulse(-ny,nx,clamp(-rel(-ny,nx)/mass(-ny,nx),-.24*force,.24*force));
     for(const k of [p,q])if(!k.fixed){
-      if(!k.curd)k.squash=Math.min(.30,k.soft*approach/4600);
+      if(!k.curd&&!k.gel)k.squash=Math.min(.30,k.soft*approach/4600);
       k.spin=clamp(k.spin,-28,28);
       k.curve=0;
     }
-    if(p.curd||q.curd){
+    if(p.curd||q.curd||p.gel||q.gel){
       hit.food=true;
-      const a=tofu.hit(p,hit,1,force,approach,world);
-      const b=tofu.hit(q,hit,-1,force,approach,world);
+      const a=(p.gel?soft:tofu).hit(p,hit,1,force,approach,world);
+      const b=(q.gel?soft:tofu).hit(q,hit,-1,force,approach,world);
       hit.broken=a||b;
     }
     return approach;
@@ -205,8 +212,10 @@ const Physics = (() => {
     const initialChunks=world?.debris.length;
     for(const p of live)if(!p.out)move(p,stage);
     function collide(p,q){
-      if(p.curd||q.curd){
-        if(!(p.vx||q.vx||p.vy||q.vy||p.spin||q.spin||p.curd?.active||q.curd?.active))return;
+      if(q.fixed && (Math.abs(p.x-q.x)>p.hx+p.hy+q.hx+q.hy+30||
+        Math.abs(p.y-q.y)>p.hx+p.hy+q.hx+q.hy+30))return;
+      if(p.curd||q.curd||p.gel||q.gel){
+        if(!(p.vx||q.vx||p.vy||q.vy||p.spin||q.spin||p.curd?.active||q.curd?.active||p.gel?.active||q.gel?.active))return;
       }
       const hit=contact(p,q);
       if(!hit)return;
@@ -224,14 +233,14 @@ const Physics = (() => {
       }
       if(world){
         for(const b of world.blocks)if(!p.out)collide(p,b);
-        for(const b of world.traps)if(!p.projectile && !p.chunk && b.side!==p.side && !b.spent && distance(p,b)<b.r+Math.min(p.hx,p.hy)){
+        for(const b of world.traps)if(!p.projectile && !p.chunk && b.side!==p.side && !b.spent && (p.gel?contact(p,b):distance(p,b)<b.r+Math.min(p.hx,p.hy))){
           b.spent=true;p.vx=p.vy=p.spin=0;p.glue=Infinity;
         }
       }
     }
     // Resolve resting contacts as a group. A later neighbour may have
     // pushed a stationary piece back into one visited earlier in this step.
-    if(world && live.some(p=>p.curd) && !live.some(p=>!p.out&&(p.vx||p.vy||p.spin||p.jump||p.curd?.active))){
+    if(world && live.some(p=>p.curd||p.gel) && !live.some(p=>!p.out&&(p.vx||p.vy||p.spin||p.jump||p.curd?.active||p.gel?.active))){
       const all=live.concat(world.blocks);
       for(let pass=0;pass<48;pass++){
         let depth=0;
@@ -262,7 +271,7 @@ const Physics = (() => {
       if(outside(p.x,p.y,stage,p.jump>0)){
         p.out=true;
         if(!p.projectile && !p.chunk && onFall)onFall(p);
-      }else if(p.vx||p.vy||p.spin||p.jump||p.curd?.active)moving=true;
+      }else if(p.vx||p.vy||p.spin||p.jump||p.curd?.active||p.gel?.active)moving=true;
     }
     return moving;
   }
@@ -304,7 +313,8 @@ const Physics = (() => {
       (key==='ruler'?m.blocks:m.traps).push(b);
     }else if(key==='stick'){
       p.glue=650+1600*clamp(power,0,1);
-      if(p.curd)tofu.squeeze(p,power,action.spot);
+      if(p.gel)soft.excite(p,angle,power,action.spot,true);
+      else if(p.curd)tofu.squeeze(p,power,action.spot);
       else p.squash=.2;
     }else if(key==='bolt'){
       const dart=body(p.x,p.y,angle,p.side,-1,0);
@@ -326,7 +336,8 @@ const Physics = (() => {
         p.curve=.019+.015*p.soft;
       }
       p.vx*=factor;p.vy*=factor;
-      tofu.kick(p,angle,power*factor);
+      if(p.gel)soft.excite(p,angle,power*factor,action.spot);
+      else tofu.kick(p,angle,power*factor);
     }
     if(key!=='normal')m.used[m.turn].push(key);
     m.moving=true;m.ticks=0;
@@ -352,19 +363,19 @@ const Physics = (() => {
     m.blocks=m.blocks.filter(b=>b.side!==m.turn);
     m.traps=m.traps.filter(b=>b.side!==m.turn);
     for(const p of m.pieces){
-      if(p.side===m.turn||p.glue===Infinity){p.glue=0;tofu.release(p);}
+      if(p.side===m.turn||p.glue===Infinity){p.glue=0;soft.release(p);}
       p.squash=p.curve=0;
     }
     return winner;
   }
   function simulate(pieces,who,angle,power){
-    const copy=pieces.map(tofu.copy);
+    const copy=pieces.map(soft.copy);
     shoot(copy[who],angle,power);
     for(let i=0;i<1800&&step(copy);i++){}
     return copy;
   }
   function cloneWorld(m){
-    return {...m,pieces:m.pieces.map(tofu.copy),debris:m.debris.map(tofu.copy),blocks:m.blocks.map(b=>({...b})),traps:m.traps.map(b=>({...b})),used:m.used.map(a=>a.slice())};
+    return {...m,pieces:m.pieces.map(soft.copy),debris:m.debris.map(soft.copy),blocks:m.blocks.map(b=>({...b})),traps:m.traps.map(b=>({...b})),used:m.used.map(a=>a.slice())};
   }
   // Only the free-flight portion is visible. The player still has to
   // predict the impulse, ricochets and possible friendly collisions.
@@ -377,7 +388,7 @@ const Physics = (() => {
       move(p,sim.stage);
       if(outside(p.x,p.y,sim.stage,p.jump>0))break;
       if(!p.jump && others.some(q=>contact(p,q)))break;
-      if(!p.jump && !p.projectile && sim.traps.some(b=>b.side!==p.side&&distance(p,b)<b.r+Math.min(p.hx,p.hy)))break;
+      if(!p.jump && !p.projectile && sim.traps.some(b=>b.side!==p.side&&(p.gel?contact(p,b):distance(p,b)<b.r+Math.min(p.hx,p.hy))))break;
       if(t%3===0)path.push({x:p.x,y:p.y});
       if(!p.vx&&!p.vy)break;
     }
@@ -392,29 +403,41 @@ const Physics = (() => {
   function choose(m,level,random=Math.random){
     const side=m.turn,own=survivors(m.pieces,side),enemies=survivors(m.pieces,1-side);
     const {w,h}=m.stage;
+    const long=!!m.stage.factor;
+    const nearest=p=>enemies.reduce((a,b)=>distance(p,a)<distance(p,b)?a:b);
     const attacks=['normal',...['jump','bolt','spin','dash','pen'].filter(k=>available(m,k))];
     let best=-Infinity,choice;
     const tries=[5,15,32][level];
     for(let n=0;n<tries;n++){
       const p=own[n%own.length];
-      const q=enemies[Math.floor(n/own.length)%enemies.length];
+      const q=long&&n<own.length?nearest(p):enemies[Math.floor(n/own.length)%enemies.length];
       const dist=distance(p,q),cone=Math.min(.78,160/dist);
       const angle=Math.atan2(q.y-p.y,q.x-p.x)+(n<own.length?0:cone*(random()*2-1));
       const key=n<own.length?'normal':attacks[Math.floor(random()*attacks.length)];
-      const power=clamp((.66+.39*random())*(key==='pen'?.77:key==='dash'?.86:1),.25,1);
+      const power=long&&n<own.length&&dist>1550?1:clamp((.66+.39*random())*(key==='pen'?.77:key==='dash'?.86:1),.25,1);
       const action={i:m.pieces.indexOf(p),key,angle,power,release:random()<.5?1:-1,left:.8,right:.9,clicks:3};
       const result=preview(m,action);
       let score=key==='normal'?25:0;
       result.forEach((r,i)=>{
         if(m.pieces[i].out)return;
-        const safe=Math.min(r.x,w-r.x,r.y,h-r.y);
+        const safe=Math.min(long?450:Infinity,r.x,w-r.x,r.y,h-r.y);
         score+=(r.side===side?1:-1)*(r.out?-900:safe+300*(r.mass-m.pieces[i].mass));
       });
+      if(long){
+        // Reward closing a long gap and pushing enemies towards an edge.
+        const end=result[action.i];
+        if(!end.out){
+          const gain=distance(p,nearest(p))-distance(end,nearest(p));
+          score+=clamp(gain,-1400,1400)*.47;
+          const target=result[m.pieces.indexOf(q)];
+          if(!target.out)score+=Math.min(distance(target,q),1000)*.45;
+        }
+      }
       const winner=outcome(result,m.config.win);
       if(winner!==null)score+=winner==='draw'?-200:winner===side?2500:-2500;
       if(score>best){choice=action;best=score;}
     }
-    if(best<0 && level>0){
+    if(best<0 && level>0 && (!long||best< -580)){
       // If the line of attack is blocked, consider defending for a turn.
       const i=choice.i,p=m.pieces[i],q=enemies[0];
       const a=Math.atan2(q.y-p.y,q.x-p.x);

@@ -149,11 +149,12 @@ const Curd=(()=>{
   // Find a patch of colliding material columns. No invisible box survives a
   // lost corner. The impulse acts at the depth-weighted centre of the patch.
   function contact(p,q){
-    const flip=!p.curd;
+    const flip=!(p.curd||p.gel);
     if(flip)[p,q]=[q,p];
     const reach=p.hx+p.hy+q.hx+q.hy+38;
     if(Math.abs(p.x-q.x)>reach||Math.abs(p.y-q.y)>reach)return null;
-    const A=p.curd,B=q.curd,ang=p.a-(q.a||0),c=Math.cos(ang),s=Math.sin(ang);
+    if((p.gel||q.gel)&&Math.hypot(p.x-q.x,p.y-q.y)>Math.hypot(p.hx,p.hy)+Math.hypot(q.hx,q.hy)+18)return null;
+    const A=p.curd||p.gel,B=q.curd||q.gel,ang=p.a-(q.a||0),c=Math.cos(ang),s=Math.sin(ang);
     const C=Math.cos(q.a||0),S=Math.sin(q.a||0);
     const tx=(p.x-q.x)*C+(p.y-q.y)*S,ty=(p.y-q.y)*C-(p.x-q.x)*S;
     let nx=0,ny=0,px=0,py=0,weight=0,depth=0,dx0=1,dy0=0;
