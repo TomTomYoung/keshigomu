@@ -23,6 +23,7 @@
   <symbol id="star" viewBox="0 0 32 32"><path d="m16 2 4.4 8.9 9.6 1.4-7 6.9 1.7 9.8-8.7-4.7L7.3 29 9 19.2 2 12.3l9.6-1.4Z"/></symbol>
 </svg>
 <main id="game">
+  <img id="effects" src="effects.webp" hidden alt="">
   <img id="atlas" src="players.webp" hidden alt="">
   <canvas id="room" aria-hidden="true"></canvas>
   <canvas id="field" tabindex="0" role="application" aria-label="消しゴム落としの机。引っぱって離すか、左右キーで向き、上下キーで強さを選び、スペースで弾きます。"></canvas>
@@ -141,12 +142,14 @@
 <script src="surface.js"></script>
 <script src="physics.js"></script>
 <script src="art.js"></script>
+<script src="terrain.js"></script>
 <script src="stationery.js"></script>
 <script src="extras.js"></script>
 <script src="tofu.js"></script>
 <script src="gelart.js"></script>
 <script src="menu.js"></script>
 <script src="camera.js"></script>
+<script src="effects.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

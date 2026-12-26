@@ -47,6 +47,7 @@ const Surface=(()=>{
         brake=Math.max(brake,type==='glue'?5.8:3.6);angular=Math.max(angular,3.5);kind=type;
       }else if(brake===1){slide=Math.min(slide,.26);kind=type;}
     }
+    p.surfaceType=kind;
     if(kind)signal(m,p,kind);
     p.groundSpin=angular;
     return brake>1?brake:slide;
@@ -62,7 +63,7 @@ const Surface=(()=>{
   }
   function next(m){
     m.marks=m.marks.filter(t=>m.ply-t.born<=(t.type==='glue'?4:3));
-    for(const p of m.pieces){p.wet=p.hot=0;p.inFire=false;p.groundSpin=1;}
+    for(const p of m.pieces){p.wet=p.hot=0;p.inFire=false;p.surfaceType='';p.groundSpin=1;}
   }
   function cushion(m,p,q,approach){
     if(!q.chunk||!q.curd||p.side===q.side||p.chunk||p.fixed||p.projectile||approach<42)return;

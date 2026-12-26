@@ -211,6 +211,7 @@ const Physics = (() => {
       const a=(p.gel?soft:tofu).hit(p,hit,1,force,approach,world);
       const b=(q.gel?soft:tofu).hit(q,hit,-1,force,approach,world);
       hit.broken=a||b;
+      if(hit.broken){hit.brokeP=a;hit.brokeQ=b;}
     }
     if(world&&(p.chunk||q.chunk)){
       surface.cushion(world,p,q,approach);surface.cushion(world,q,p,approach);
@@ -231,8 +232,10 @@ const Physics = (() => {
       }
       const hit=contact(p,q);
       if(!hit)return;
+      // Orient the artwork by the incoming velocity, before the impulse reverses it.
+      if(onHit)hit.reverse=(p.vx+q.vx)*hit.nx+(p.vy+q.vy)*hit.ny<0;
       const speed=resolve(p,q,hit,world);
-      if(speed>80 && onHit)onHit(hit,speed);
+      if(onHit&&(speed>80||hit.broken))onHit(hit,speed,p,q);
       if(p.projectile)p.out=true;
       if(q.projectile)q.out=true;
     }

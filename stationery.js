@@ -154,61 +154,36 @@ const Supplies=(()=>{
     }
     c.restore();
   }
-  const hue={water:'#1bade1',fire:'#f74c17',glue:'#9256ce',sand:'#bf8235',magnet:'#a03bb5',slime:'#00cabb',sticky:'#208970',wax:'#fff6cc'};
-  function terrain(c,z,mini){
-    const t=z.type,col=hue[t];
-    c.save();c.translate(z.x,z.y);c.scale(z.rx/100,z.ry/100);c.lineCap=c.lineJoin='round';
-    if(t==='magnet'){
-      for(const k of [100,72,46]){
-        c.setLineDash([4,5]);dot(c,0,0,k,col+'13',col+'92',1);c.setLineDash([]);
-      }
-      c.scale(.65,.65);c.rotate(-.5);
-      c.beginPath();c.moveTo(-21,-24);c.lineTo(-21,5);c.arc(0,5,21,Math.PI,0,true);c.lineTo(21,-24);
-      fill(c,null,ink,23);fill(c,null,'#ed3a35',17);
-      for(const i of [-1,1])box(c,i*21-9,-32,18,17,1,'#dceaf6',ink,2);
-    }else{
-      c.beginPath();
-      for(let i=0;i<80;i++){
-        const a=i*tau/80,u=100+3*Math.cos(a*4)+2*Math.sin(7*a);
-        c.lineTo(u*Math.cos(a),u*Math.sin(a));
-      }
-      c.closePath();fill(c,grad(c,-40,-80,30,90,col+'75',col+'cf'),col,3.7);
-      c.clip();
-      if(t==='sand'){
-        for(let i=0;i<(mini?40:180);i++)dot(c,Math.sin(91*i)*97,Math.cos(33*i)*99,1+i%3,i%2?'#fff1b7':'#794012a1');
-        for(let i=-1;i<=1;i++){
-          c.beginPath();c.moveTo(-52,i*33);c.quadraticCurveTo(0,i*33-29,52,i*33+1);fill(c,null,'#fbe2a3',4);
-        }
-      }else if(t==='fire'){
-        for(const x of [-51,45,0]){
-          c.save();c.translate(x,24);c.scale(x?.65:1,x?.65:1);
-          c.fillStyle='#ffcb31';c.fill(new Path2D('M0 36 C-55 34 -44 -24 -24 -38 Q-28 -6 -14 -9 Q9 -26 -4 -88 C62 -29 53 31 0 36 Z'));
-          c.fillStyle='#fffbd4';c.fill(new Path2D('M0 29 Q-30 27 5 -26 Q32 27 0 29Z'));c.restore();
-        }
-      }else if(t==='water'){
-        for(let j=-1;j<=1;j++){
-          c.beginPath();c.moveTo(-63,j*31);
-          for(let i=0;i<3;i++)c.bezierCurveTo(-44+i*41,j*31-25,-44+i*41,j*31+25,-22+i*41,j*31);
-          fill(c,null,'#d6fbff',5);
-        }
-        for(let i=0;i<5;i++)dot(c,Math.sin(2*i)*67,Math.cos(3.9*i)*68,4+i,'#dcfbff90','white');
-      }else{
-        for(let j=-1;j<=1;j++)line(c,j*37+10,-41,j*37-10,41,'#fffcdb',9);
-        title(c,'のり',0,1,34,ink);
-      }
-    }
-    c.restore();
-  }
+  function terrain(c,z,mini){Terrain.base(c,z,mini);}
   function marks(c,m,point){
-    c.save();
+    if(!m.marks.length)return;
+    const paints={
+      slime:['#007c82','#2de6cf','#b9fff1'],sticky:['#005841','#2a9770','#bbefa1'],
+      glue:['#7333ae','#c798fc','#fee9ff'],wax:['#be831b','#ffe992','#fff8d7']
+    };
+    const segments=[];
+    const last=new Map();
     for(const t of m.marks){
       const type=t.type==='slime'&&m.ply-t.born>=2?'sticky':t.type;
-      const v=point(t.x,t.y),col=hue[type];
-      dot(c,v.x,v.y,t.r,col+'61');
-      if(type==='sticky'||type==='glue'){
-        line(c,v.x-6,v.y-8,v.x+5,v.y+6,'#fff8dcaf',4);
-        line(c,v.x+7,v.y-7,v.x-5,v.y+7,'#fff8dcaf',4);
-      }else dot(c,v.x-6,v.y-4,4,'#ffffffbc');
+      const to=point(t.x,t.y),prev=last.get(t.owner);
+      const from=prev?.born===t.born&&Math.hypot(to.x-prev.to.x,to.y-prev.to.y)<2*t.r?prev.to:to;
+      const seg={to,from,born:t.born,r:t.r,type};
+      last.set(t.owner,seg);segments.push(seg);
+    }
+    c.save();c.lineCap='round';
+    // Draw each ribbon in passes. Never connect an airborne gap or another player's trail.
+    for(let j=0;j<3;j++)for(const [i,{to,from,r,type}] of segments.entries()){
+      const edge=j===2,sticky=type==='sticky'||type==='glue';
+      if(edge&&i%3===0)continue;
+      const col=paints[type][j],d=edge?-r*.48:0;
+      c.globalAlpha=edge?.93:j===1?.9:.68;
+      const w=edge?r*.22:r*(j===0?1.94:1.71)+Math.sin(i*2.4)*2;
+      line(c,from.x,from.y+d,to.x,to.y+d,col,w);
+      if(j===1&&i%3===0)dot(c,to.x+r*.8,to.y+r*.73,4+i%4,col);
+      if(edge&&i%2===0){
+        if(sticky)line(c,to.x-6,to.y+9,to.x+5,to.y-5,col,4);
+        else dot(c,to.x-4,to.y+7,3+i%3,'#ffffffcc');
+      }
     }
     c.restore();
   }

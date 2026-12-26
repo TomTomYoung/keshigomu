@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 const $=id=>document.getElementById(id);
-const field=$('field'), ctx=field.getContext('2d'), panel=$('panel');
+const fxSheet=$('effects'),field=$('field'), ctx=field.getContext('2d'), panel=$('panel');
 const {DT,clamp}=Physics;
 const colors=['#1076eb','#ed4036'], ink='#172d46';
 const sprites=[Art.eraser(0),Art.eraser(1)];
@@ -57,7 +57,8 @@ else if(location.hash!=='#eraser'){
 const shotNames={spin:'支点スピン',spot:'打点打ち'};
 const actionName=key=>shotNames[key]||Skills[key]?.[0]||'引っぱり';
 let aim,pointer,cpuPlan,skill,placing,placed,notice='';
-let trails,dust,shake,freeze,fraction,lastHit,winner;
+const visuals=BattleFX.create(reduce);
+let shake,freeze,fraction,lastHit,winner;
 let time=0;
 const selectedPiece=()=>pair[selected];
 const pickKey=()=>skill?.key||'normal';
@@ -181,7 +182,7 @@ function startTurn(){
 }
 function startRound(){
   $('callout').hidden=true;world=Physics.create(config,round);pair=world.pieces;
-  trails=pair.map(()=>[]);dust=[];fraction=freeze=shake=0;lastHit=-1;
+  visuals.reset();fraction=freeze=shake=0;lastHit=-1;
   scores();startTurn();
 }
 function restart(){
@@ -193,6 +194,7 @@ function fire(){
   if(!Physics.launch(world,action)){
     cancelAim();notice='ここには置けません。空き場所を選ぼう';hint();return;
   }
+  visuals.fire(world,action);
   const quiet=deploy()||pickKey()==='stick';
   if(!quiet)noise(.21,.12+aim.power*.24,2600);
   effect(quiet?160:385,90,.09,.12,true);
@@ -207,14 +209,17 @@ function settle(){
   shake=0;winner=Physics.finish(world);scores();
   if(winner===null){startTurn();return;}
   if(winner!=='draw')score[winner]++;
+  visuals.pointWon(winner);
   scores(winner);
   $('callout').innerHTML=winner==='draw'?'引き分け！':who(winner)+'の<span>一本！</span>';
   $('callout').hidden=false;
   effect(winner==='draw'?350:650,winner==='draw'?140:1250,.26,.09,true);
   setPhase('point');
 }
-function hit({x,y,food,broken},speed){
-  if(time-lastHit<.06) return;
+function hit(contact,speed,p,q){
+  const {food,broken}=contact;
+  const strong=visuals.hit(contact,speed,p,q);
+  if((time-lastHit<.06&&!broken)||(!strong&&!reduce.matches))return;
   lastHit=time;
   const intensity=Math.min(1,speed/1200);
   if(food){
@@ -224,19 +229,15 @@ function hit({x,y,food,broken},speed){
     effect(290,62,.16,.22*intensity,true);noise(.13,.7*intensity,4600);
   }
   if(reduce.matches) return;
-  shake=intensity*5;freeze=.043*intensity;
-  const count=(broken?21:6)+Math.floor(intensity*15);
-  for(let i=0;i<count;i++){
-    const a=Math.random()*Math.PI*2, speed=60+Math.random()*470;
-    dust.push({x,y,dx:speed*Math.cos(a),dy:speed*Math.sin(a),age:0,
-       life:.17+Math.random()*.35,color:food?['#fffdf4','#faf2df','#fffffb'][i%3]:['#fff7c8','#ffffff','#ffb12c'][i%3],size:2+Math.random()*4});
-  }
+  shake=intensity*4.8/view.s;
+  freeze=.052*intensity+(broken?.015:0);
 }
 function fall(p){
+  visuals.fall(p,world);
   p.fall=0;effect(410,53,.4,.13,true);
 }
 function update(dt){
-  time+=dt;elapsed+=dt;
+  time+=dt;elapsed+=dt;visuals.advance(dt);
   if(phase==='ready'&&pointer&&pickKey()==='stick'){
     aim.power=clamp((time-pointer.start)/.85,0,1);hint();
   }
@@ -263,24 +264,15 @@ function update(dt){
   }else if(fx){world.effect=null;hint();}
   const rollingPiece=pair.filter(p=>!p.out).sort((a,b)=>(b.vx*b.vx+b.vy*b.vy)-(a.vx*a.vx+a.vy*a.vy))[0];
   Camera.follow(world.bolt||(rollingPiece&&(rollingPiece.vx||rollingPiece.vy)?rollingPiece:null),dt);
-  shake=Math.max(0,shake-dt*40);
+  shake=Math.max(0,shake-dt*40/view.s);
   if(freeze>0){freeze-=dt;return;}
-  for(const d of dust){
-    d.x+=d.dx*dt;d.y+=d.dy*dt;d.dx*=Math.exp(-4*dt);d.dy*=Math.exp(-4*dt);d.age+=dt;
-  }
-  dust=dust.filter(d=>d.age<d.life);
   if(placed&&elapsed<.55)return;
   fraction+=dt;
   while(fraction>=DT){
     const rolling=Physics.tick(world,hit,fall);
     fraction-=DT;
-    for(const [i,p] of pair.entries()){
-      if(p.out)p.fall+=DT;
-      const trail=trails[i];
-      if(!p.out&&Math.hypot(p.vx,p.vy)>500&&!reduce.matches)trail.push({x:p.x,y:p.y,a:p.a});
-      else if(trail.length)trail.shift();
-      if(trail.length>12)trail.shift();
-    }
+    visuals.step(world);
+    for(const p of pair)if(p.out)p.fall+=DT;
     if(!rolling&&!pair.some(p=>p.out&&p.fall<.53)){settle();return;}
     if(freeze>0)break;
   }
@@ -550,6 +542,7 @@ function draw(){
   ctx.setTransform(s*dpr,0,0,s*dpr,x*dpr,y*dpr);
   if(shake)ctx.translate(Math.sin(time*129)*shake,Math.cos(time*101)*shake);
   Supplies.marks(ctx,world,point);
+  visuals.back(ctx,view,world,point);
   for(const b of world.blocks)if(b.side!=null)paintObject(b);
   for(const b of world.traps)if(!b.spent)paintObject(b);
   if(placing){
@@ -566,15 +559,6 @@ function draw(){
     if(!aim)active(selectedPiece());
     else if(pickKey()!=='stick'&&!deploy())guide(selectedPiece());
   }
-  if(phase==='moving')trails.forEach((trail,i)=>{
-    const p=pair[i];if(p.id)return;
-    for(let j=0;j<trail.length;j+=3){
-      const item=trail[j],pos=point(item.x,item.y);
-      ctx.save();ctx.translate(pos.x,pos.y);ctx.rotate(angleOnScreen(item.a));
-      ctx.globalAlpha=.02+.008*j;
-      rounded(-p.hx,-p.hy,2*p.hx,2*p.hy,p.r?99:8,colors[p.side]);ctx.restore();
-    }
-  });
   for(const p of world.debris)piece(p,-1);
   pair.forEach((p,i)=>{if(i!==selected)piece(p,i);});
   piece(selectedPiece(),selected);
@@ -584,13 +568,9 @@ function draw(){
     rounded(-30,-9,59,18,4,'#ffac1c',ink,3);
     rounded(-24,-7,28,14,2,'#ff533b');rounded(20,-6,12,12,3,ink);ctx.restore();
   }
+  visuals.front(ctx,view,point,fxSheet);
   if(waiting&&!aim&&config.size===1&&s*100>=10){
     tag(pair[1-turn],1-turn);tag(pair[turn],turn);
-  }
-  if(phase==='moving')for(const d of dust){
-    const pos=point(d.x,d.y);
-    ctx.save();ctx.translate(pos.x,pos.y);ctx.rotate(d.age*19);ctx.globalAlpha=1-d.age/d.life;
-    rounded(-d.size,-d.size/2,d.size*2,d.size,2,d.color);ctx.restore();
   }
   ctx.restore();
   Camera.markers(ctx,pair,selected);
