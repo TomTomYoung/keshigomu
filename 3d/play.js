@@ -289,8 +289,10 @@ $('how').onclick = () => {
   $('help').showModal();
 };
 document.querySelectorAll('button.close').forEach((b) => (b.onclick = () => b.closest('dialog').close()));
-$('options').onsubmit = (e) => {
-  e.preventDefault();
+// Embedded previews may permit JavaScript but block form submission before
+// a submit handler runs. Start the local game directly on button activation.
+$('applySettings').onclick = () => {
+  if (!$('settings').open) return;
   for (const [id, key] of Object.entries(fields)) cfg[key] = key === 'rule' ? $(id).value : +$(id).value;
   cfg.pinned = $('pinned').checked;
   cfg.ids = cfg.ids.map((arr, s) => arr.map((_, i) => +$('p' + s + i).value));
@@ -298,6 +300,8 @@ $('options').onsubmit = (e) => {
   $('settings').close();
   $('result').close();
   start();
+  const rule = $('rule').selectedOptions[0].textContent.split('（')[0];
+  note(`${$('map').querySelector('span').textContent}　${cfg.n}対${cfg.n}　${rule}・${cfg.goal}本先取`);
 };
 $('again').onclick = () => {
   $('result').close();

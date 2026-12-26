@@ -3,8 +3,89 @@
 const { chromium } = require('playwright'),
   assert = require('node:assert/strict');
 const { pathToFileURL } = require('node:url'),
-  path = require('node:path');
-const url = pathToFileURL(path.resolve(process.argv[2] || 'Keshigomu-3D.html')).href;
+  path = require('node:path'),
+  fs = require('node:fs');
+const bundle = path.resolve(process.argv[2] || 'Keshigomu-3D.html');
+const url = pathToFileURL(bundle).href;
+
+// Exercise a preview that allows game scripts but disallows form submissions.
+// Keep the real animation loop running here to verify the new match is playable.
+async function checkPreview(browser) {
+  const page = await browser.newPage({
+    offline: true,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true
+  });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.text().includes('Blocked form submission')) errors.push(m.text());
+  });
+  await page.setContent(
+    '<iframe sandbox="allow-scripts" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>'
+  );
+  const element = await page.locator('iframe').elementHandle();
+  await element.evaluate(
+    (el, html) => {
+      el.srcdoc = html;
+    },
+    fs.readFileSync(bundle, 'utf8')
+  );
+  const game = await element.contentFrame();
+  await game.locator('#loading').waitFor({ state: 'hidden' });
+  const tap = (selector) => game.locator(selector).tap();
+  const select = (id, value) => game.locator('#' + id).selectOption(String(value));
+  await tap('#setup');
+  await select('arena', 9);
+  await select('size', 3);
+  await select('opponent', 0);
+  await select('count', 3);
+  await select('p00', 178);
+  await select('p10', 84);
+  await tap('#settings summary');
+  await select('goal', 2);
+  await select('rule', 'chief');
+  await tap('#pinned');
+  await tap('#opt-jump');
+  await tap('#applySettings');
+  assert.equal(await game.locator('#settings').isVisible(), false);
+  assert.equal(await game.locator('#map span').textContent(), '文房具の山 ×3');
+  await game.waitForFunction(() => !dirty && phase === 'aim');
+  assert.deepEqual(
+    await game.evaluate(() => [
+      cfg.ai,
+      cfg.rule,
+      cfg.goal,
+      live(0).length,
+      live(1).length,
+      live(0)[0].p.id,
+      live(1)[0].p.id,
+      pieces.find((o) => o.kind === 'ruler').b.isFixed()
+    ]),
+    [0, 'chief', 2, 3, 3, 178, 84, true]
+  );
+  await tap('#kit');
+  assert.equal(await game.locator('[data-skill="jump"]').count(), 0);
+  assert.equal(await game.locator('[data-skill="pen"]').isVisible(), true);
+  await tap('#kit');
+  await page.mouse.move(195, 430);
+  await page.mouse.down();
+  await page.mouse.move(194, 458);
+  await page.mouse.up();
+  await game.waitForFunction(() => turn === 2 && active === 1 && human());
+  await tap('#setup');
+  await select('count', 1);
+  await tap('#options footer .close');
+  assert.deepEqual(await game.evaluate(() => [turn, cfg.n]), [2, 3]);
+  await tap('#setup');
+  assert.equal(await game.locator('#count').inputValue(), '3');
+  await select('count', 1);
+  await tap('#applySettings');
+  assert.deepEqual(await game.evaluate(() => [turn, live(0).length, live(1).length]), [1, 1, 1]);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('Sandboxed preview settings, second turn, cancel and reapply OK');
+}
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM || undefined,
@@ -269,6 +350,8 @@ const url = pathToFileURL(path.resolve(process.argv[2] || 'Keshigomu-3D.html')).
     await page.locator('#options .play').tap();
     assert.deepEqual(await run(() => [live(0).length, live(1).length, desk.id]), [4, 4, 14]);
     assert.deepEqual(errors, []);
+    await page.close();
+    await checkPreview(browser);
     console.log('OK');
   } finally {
     await browser.close();

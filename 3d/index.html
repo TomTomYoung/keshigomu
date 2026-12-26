@@ -25,8 +25,8 @@
   <button id="kit" data-icon="case">技・道具</button>
  </div>
 </div>
-<dialog id="settings"><form id="options">
- <div class="title"><h2>対戦設定</h2><button type="button" class="close" data-icon="x" aria-label="閉じる"></button></div>
+<dialog id="settings" aria-labelledby="settingsTitle"><div id="options">
+ <div class="title"><h2 id="settingsTitle">対戦設定</h2><button type="button" class="close" data-icon="x" aria-label="閉じる"></button></div>
  <div class="scroll">
  <div class="cols wide"><label>対戦場<select id="arena"></select></label><label>机の広さ<select id="size"></select></label></div>
  <p id="desc"></p>
@@ -36,8 +36,8 @@
  <div class="cols"><label>勝利条件<select id="rule"><option value="all">全滅戦</option><option value="chief">大将戦（1番を落とす）</option><option value="first">先落とし（誰か1人）</option></select></label><label>先取本数<select id="goal"><option value="1">1本</option><option value="2">2本</option><option value="3">3本</option></select></label></div>
  <label class="check"><input type="checkbox" id="pinned">最初に置かれた文具を机に固定する</label>
  <div id="allow"></div></details>
- </div><footer><button type="button" class="close">戻る</button><button class="play">この条件で対戦</button></footer>
-</form></dialog>
+ </div><footer><button type="button" class="close">キャンセル</button><button type="button" id="applySettings" class="play">この条件で対戦</button></footer>
+</div></dialog>
 <dialog id="help"><div class="title"><h2>遊び方</h2><button class="close" data-icon="x" aria-label="閉じる"></button></div>
 <div class="scroll"><h3>相手を机から落とそう</h3><p>自分の駒をひとつ選び、交互に打ちます。机のふちに乗っている限りセーフ。両軍が同じ手で負けたら引き分けです。</p>
 <h3>毎回選べる3つの打法</h3><p>引っぱり　机のどこからでも、飛ばす方向と逆に引いて離します。矢印が長いほど強い一手になります。</p>
