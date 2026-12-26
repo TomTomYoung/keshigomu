@@ -315,7 +315,7 @@ const Art=(()=>{
     const {width,height,x,y,s,tall}=view;
     c=el.getContext('2d',{alpha:false});
     c.setTransform(view.dpr,0,0,view.dpr,0,0);
-    const w=tall?H:W,h=tall?W:H;
+    const {w,h}=view;
     room(width,height,x,y,s*w,s*h);
     place(x,y,0,s,()=>desk(w,h));
   }

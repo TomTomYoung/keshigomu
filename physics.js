@@ -1,65 +1,139 @@
-/* Coordinates in desk units. The renderer can rotate the whole desk on a phone. */
+// World distances are independent of display scale and orientation.
 const Physics = (() => {
   'use strict';
-  const W = 1000, H = 620, A = 81, B = 36, CORNER = 34;
-  const DT = 1/180, SPEED = 1660, DRAG = 970, SPIN_DRAG = 8;
-  // Both bodies have mass 1. I is the moment of inertia about the centre.
-  const I = (A*A + B*B)/3;
-  const cross = (x,y,u,v) => x*v-y*u;
-  const clamp = (n,l,h) => Math.max(l, Math.min(n,h));
-  const layouts = [
-    [285,423,-.23, 715,197,.19],
-    [344,474,.12, 660,154,-.32],
-    [251,225,.38, 741,380,-.18],
-    [408,467,-.30, 597,140,.34],
-    [269,364,.06, 770,270,-.47]
+  const catalog=typeof module==='undefined'?Roster:require('./roster');
+  const {Arenas:stages,Skills:skills}=typeof module==='undefined'?{Arenas,Skills}:require('./arenas');
+  const W=1000,H=620,A=81,B=36,CORNER=34,DT=1/180,SPEED=1660,DRAG=970;
+  const cross=(x,y,u,v)=>x*v-y*u;
+  const clamp=(n,l,h)=>Math.max(l,Math.min(n,h));
+  const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+  const layouts=[
+    [285,423,-.23,715,197,.19],[344,474,.12,660,154,-.32],
+    [251,225,.38,741,380,-.18],[408,467,-.30,597,140,.34],[269,364,.06,770,270,-.47]
   ];
-  function body(x,y,a) {
-    return {x,y,a, vx:0,vy:0,spin:0, out:false};
+  function defaults(){
+    return {arena:0,size:1,goal:3,win:'all',sides:[[0,11,116,84],[0,2,111,53]],allowed:Object.keys(skills)};
   }
-  function setup(round=0) {
-    const [x,y,a,u,v,b] = layouts[round%layouts.length];
-    return [body(x,y,a),body(u,v,b)];
+  function body(x,y,a,side,slot,id){
+    const props=catalog.list[id];
+    const {mass,r,hx,hy}=props;
+    const inertia=mass*(r?r*r/2:(hx*hx+hy*hy)/3);
+    return {...props,inertia,x,y,a,side,slot,vx:0,vy:0,spin:0,out:false,jump:0,curve:0,glue:0,squash:0};
   }
-  function shoot(p, angle, power) {
-    const speed = SPEED * clamp(power,0,1);
-    p.vx = speed*Math.cos(angle);
-    p.vy = speed*Math.sin(angle);
+  function setup(round=0,config=defaults()){
+    const {size,arena,sides}=config, {w,h}=stages[arena];
+    const coords=layouts[round%layouts.length];
+    const pieces=[];
+    for(let side=0;side<2;side++)for(let i=0;i<size;i++){
+      let x,y,a;
+      if(size===1 && ![3,5,6,8].includes(arena)){
+        const index=side*3;
+        x=coords[index]*w/W; y=coords[index+1]*h/H; a=coords[index+2];
+      } else {
+        // Stagger the two flanks so allies have room to rotate and launch.
+        const j=([[],[0],[0,1],[1,0,2],[1,3,0,2]][size][i]+round)%size;
+        const inset=(j%2?.155:.24)*w;
+        const row=size===1?h*.62:90+j*(h-180)/(size-1);
+        x=side?w-inset:inset;y=side?h-row:row;
+        a=side?.1:-.1;
+      }
+      pieces.push(body(x,y,a,side,i,sides[side][i]));
+    }
+    return pieces;
   }
-  function outside(x,y) {
-    const dx = Math.max(0,CORNER-x,x-W+CORNER);
-    const dy = Math.max(0,CORNER-y,y-H+CORNER);
-    return dx*dx+dy*dy > CORNER*CORNER;
+  function create(config=defaults(),round=0){
+    const stage=stages[config.arena];
+    return {stage,config,pieces:setup(round,config),turn:round%2,ply:0,used:[[],[]],
+      blocks:stage.blocks.map(b=>fixed(b)),traps:[],bolt:null};
   }
-  function move(p) {
-    const speed = Math.hypot(p.vx,p.vy);
-    const f = speed ? Math.max(0,1-DRAG*DT/speed) : 0;
-    p.x += p.vx*DT*(1+f)/2;
-    p.y += p.vy*DT*(1+f)/2;
-    p.vx *= f;
-    p.vy *= f;
-    const spin = Math.sign(p.spin)*Math.max(0,Math.abs(p.spin)-SPIN_DRAG*DT);
-    p.a += (spin+p.spin)*DT/2;
-    p.spin = spin;
+  function fixed(b){
+    return {...b,vx:0,vy:0,spin:0,mass:Infinity,inertia:Infinity,fixed:true,
+      bounce:b.kind==='bumper'?1.25:.76};
   }
-
-  // Separating axes of both oriented rectangles. Clip the incident edge to
-  // the reference face, so a flush strike transfers momentum without spin.
+  function shoot(p, angle, power){
+    const speed=SPEED*clamp(power,0,1)/Math.pow(p.mass,.21);
+    p.vx=speed*Math.cos(angle);p.vy=speed*Math.sin(angle);
+  }
+  function outside(x,y,stage=stages[0],air=false){
+    const dx=Math.max(0,CORNER-x,x-stage.w+CORNER);
+    const dy=Math.max(0,CORNER-y,y-stage.h+CORNER);
+    return dx*dx+dy*dy>CORNER*CORNER || (!air && stage.holes.some(h=>(h.x-x)**2+(h.y-y)**2<h.r*h.r));
+  }
+  function slope(stage,x){
+    if(stage.id===2 || stage.id===8)return [0,370];
+    if(stage.id===7)return [x<stage.w/2?-370:370,0];
+    return [0,0];
+  }
+  function move(p,stage){
+    p.squash*=.94;
+    const airborne=p.jump>0;
+    p.jump=Math.max(0,p.jump-DT);
+    if(p.vx || p.vy){
+      if(!airborne) {
+        const [gx,gy]=slope(stage,p.x);
+        p.vx+=gx*DT;p.vy+=gy*DT;
+      }
+      if(p.curve){
+        const theta=p.curve*p.spin*DT;
+        const c=Math.cos(theta),s=Math.sin(theta);
+        [p.vx,p.vy]=[p.vx*c-p.vy*s,p.vx*s+p.vy*c];
+      }
+      const speed=Math.hypot(p.vx,p.vy);
+      const drag=airborne?80:DRAG*p.drag*stage.friction;
+      const f=speed?Math.max(0,1-drag*DT/speed):0;
+      p.x+=p.vx*DT*(1+f)/2;p.y+=p.vy*DT*(1+f)/2;
+      p.vx*=f;p.vy*=f;
+    }
+    const spin=Math.sign(p.spin)*Math.max(0,Math.abs(p.spin)-DT*(p.curve?14:8)*Math.max(.82,p.drag));
+    p.a+=(spin+p.spin)*DT/2;
+    p.spin=spin;
+  }
+  function disks(p,q){
+    const dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),depth=p.r+q.r-d;
+    if(depth<=0)return null;
+    const nx=d?dx/d:1,ny=d?dy/d:0;
+    return {nx,ny,depth,x:p.x+nx*(p.r-depth*.5),y:p.y+ny*(p.r-depth*.5)};
+  }
+  function boxDisk(p,q){
+    const c=Math.cos(p.a),s=Math.sin(p.a),dx=q.x-p.x,dy=q.y-p.y;
+    const x=c*dx+s*dy,y=c*dy-s*dx;
+    let u=clamp(x,-p.hx,p.hx),v=clamp(y,-p.hy,p.hy);
+    const len=Math.hypot(x-u,y-v);
+    let depth=q.r-len,fx,fy;
+    if(depth<=0)return null;
+    if(len>0){fx=(x-u)/len;fy=(y-v)/len;}
+    else if(p.hx-Math.abs(x)<p.hy-Math.abs(y)){
+      fx=x<0?-1:1;fy=0;u=fx*p.hx;depth+=p.hx-Math.abs(x);
+    }else{
+      fx=0;fy=y<0?-1:1;v=fy*p.hy;depth+=p.hy-Math.abs(y);
+    }
+    return {nx:c*fx-s*fy,ny:s*fx+c*fy,depth,x:p.x+c*u-s*v,y:p.y+s*u+c*v};
+  }
   function contact(p,q) {
-    const dx=q.x-p.x, dy=q.y-p.y;
-    if (dx*dx+dy*dy > 4*(A*A+B*B)) return null;
-    const c=Math.cos(p.a), s=Math.sin(p.a), d=Math.cos(q.a), t=Math.sin(q.a);
-    const axes=[[c,s,A],[-s,c,B],[d,t,A],[-t,d,B]];
-    const cos=Math.abs(c*d+s*t), sin=Math.abs(c*t-s*d);
-    const span=[A*(1+cos)+B*sin, B*(1+cos)+A*sin];
-    let depth=Infinity, id=0, nx, ny;
-    for (let k=0;k<4;k++) {
-      const [x,y]=axes[k], dist=dx*x+dy*y;
-      const overlap=span[k%2]-Math.abs(dist);
-      if (overlap<=0) return null;
-      if (overlap<depth) {
-        depth=overlap; id=k;
-        nx=dist<0?-x:x; ny=dist<0?-y:y;
+    const dx=q.x-p.x,dy=q.y-p.y;
+    const reach=p.hx+p.hy+q.hx+q.hy;
+    if(Math.abs(dx)>reach || Math.abs(dy)>reach)return null;
+    if(p.r && q.r)return disks(p,q);
+    if(q.r)return boxDisk(p,q);
+    if(p.r){
+      const hit=boxDisk(q,p);
+      if(hit){hit.nx*=-1;hit.ny*=-1;}
+      return hit;
+    }
+    // Four separating axes, followed by clipping the incident edge.
+    const c=Math.cos(p.a),s=Math.sin(p.a),d=Math.cos(q.a),t=Math.sin(q.a);
+    const axes=[[c,s,p.hx],[-s,c,p.hy],[d,t,q.hx],[-t,d,q.hy]];
+    const cos=Math.abs(c*d+s*t),sin=Math.abs(c*t-s*d);
+    const span=[p.hx+q.hx*cos+q.hy*sin,p.hy+q.hy*cos+q.hx*sin,
+                q.hx+p.hx*cos+p.hy*sin,q.hy+p.hy*cos+p.hx*sin];
+    let depth=Infinity,id=0,nx,ny;
+    for(let k=0;k<4;k++){
+      const [x,y]=axes[k],dist=dx*x+dy*y;
+      const overlap=span[k]-Math.abs(dist);
+      if(overlap<=0)return null;
+      if(overlap<depth){
+        depth=overlap;id=k;
+        nx=dist<0?-x:x;ny=dist<0?-y:y;
       }
     }
     const ref=id<2?p:q, inc=id<2?q:p, offset=id<2?2:0;
@@ -84,87 +158,233 @@ const Physics = (() => {
     return {nx,ny,depth,x:ox+mid*ex,y:oy+mid*ey};
   }
 
-  function resolve(p,q,hit) {
+  function resolve(p,q,hit){
     const {x,y,nx,ny,depth}=hit;
-    const ax=x-p.x, ay=y-p.y, bx=x-q.x, by=y-q.y;
-    const shift=depth*.5+.0001;
-    p.x-=nx*shift; p.y-=ny*shift;
-    q.x+=nx*shift; q.y+=ny*shift;
-    const rel=(u,v)=>(q.vx-p.vx-q.spin*by+p.spin*ay)*u+
-                      (q.vy-p.vy+q.spin*bx-p.spin*ax)*v;
-    const mass=(u,v)=>2+(cross(ax,ay,u,v)**2+cross(bx,by,u,v)**2)/I;
-    function impulse(u,v,f) {
-      p.vx-=u*f; p.vy-=v*f;
-      q.vx+=u*f; q.vy+=v*f;
-      p.spin-=cross(ax,ay,u,v)*f/I;
-      q.spin+=cross(bx,by,u,v)*f/I;
-    }
+    const ax=x-p.x,ay=y-p.y,bx=x-q.x,by=y-q.y;
+    const rel=(u,v)=>(q.vx-p.vx-q.spin*by+p.spin*ay)*u+(q.vy-p.vy+q.spin*bx-p.spin*ax)*v;
     const approach=-rel(nx,ny);
-    if (approach<=0) return 0;
-    const bounce=approach>95?.68:0;
+    // The compressed side sticks until the impulse exceeds the available grip.
+    if(p.glue && approach*q.mass>p.glue)p.glue=0;
+    if(q.glue && approach*p.mass>q.glue)q.glue=0;
+    const m1=p.glue?0:1/p.mass,m2=q.glue?0:1/q.mass;
+    const i1=p.glue?0:1/p.inertia,i2=q.glue?0:1/q.inertia;
+    if(!m1&&!m2)return 0;
+    const shift=(depth+.0002)/(m1+m2);
+    p.x-=nx*shift*m1;p.y-=ny*shift*m1;
+    q.x+=nx*shift*m2;q.y+=ny*shift*m2;
+    const mass=(u,v)=>m1+m2+cross(ax,ay,u,v)**2*i1+cross(bx,by,u,v)**2*i2;
+    function impulse(u,v,f){
+      p.vx-=u*f*m1;p.vy-=v*f*m1;q.vx+=u*f*m2;q.vy+=v*f*m2;
+      p.spin-=cross(ax,ay,u,v)*f*i1;q.spin+=cross(bx,by,u,v)*f*i2;
+    }
+    if(approach<=0)return 0;
+    const bounce=approach>95?(q.fixed?q.bounce:(p.bounce+q.bounce)/2):0;
     const force=approach*(1+bounce)/mass(nx,ny);
     impulse(nx,ny,force);
-    const friction=clamp(-rel(-ny,nx)/mass(-ny,nx),-.24*force,.24*force);
-    impulse(-ny,nx,friction);
+    impulse(-ny,nx,clamp(-rel(-ny,nx)/mass(-ny,nx),-.24*force,.24*force));
+    for(const k of [p,q])if(!k.fixed){
+      k.squash=Math.min(.30,k.soft*approach/4600);
+      k.spin=clamp(k.spin,-28,28);
+      k.curve=0;
+    }
     return approach;
   }
-  // One shot includes all secondary collisions, until *both* bodies settle.
-  function step(pair, onHit, onFall) {
-    for (const p of pair) if (!p.out) move(p);
-    const [p,q]=pair;
-    if (!p.out && !q.out) {
+  function step(pieces,onHit,onFall,world){
+    const stage=world?.stage||stages[0];
+    const live=world?.bolt?[...pieces,world.bolt]:pieces;
+    for(const p of live)if(!p.out)move(p,stage);
+    function collide(p,q){
       const hit=contact(p,q);
-      if (hit) {
-        const speed=resolve(p,q,hit);
-        if (speed>80 && onHit) onHit(hit,speed);
+      if(!hit)return;
+      const speed=resolve(p,q,hit);
+      if(speed>80 && onHit)onHit(hit,speed);
+      if(p.projectile)p.out=true;
+      if(q.projectile)q.out=true;
+    }
+    for(let i=0;i<live.length;i++){
+      const p=live[i];
+      if(p.out||p.jump>0)continue;
+      for(let j=i+1;j<live.length;j++){
+        const q=live[j];
+        if(!q.out && !q.jump && !(q.projectile&&q.owner===i))collide(p,q);
+      }
+      if(world){
+        for(const b of world.blocks)if(!p.out)collide(p,b);
+        for(const b of world.traps)if(!p.projectile && b.side!==p.side && !b.spent && distance(p,b)<b.r+Math.min(p.hx,p.hy)){
+          b.spent=true;p.vx=p.vy=p.spin=0;p.glue=Infinity;
+        }
       }
     }
     let moving=false;
-    for (const p of pair) {
-      if (p.out) continue;
-      if (outside(p.x,p.y)) {
+    for(const p of live){
+      if(p.out)continue;
+      if(outside(p.x,p.y,stage,p.jump>0)){
         p.out=true;
-        if (onFall) onFall(p);
-      } else if (p.vx || p.vy || p.spin) moving=true;
+        if(!p.projectile && onFall)onFall(p);
+      }else if(p.vx||p.vy||p.spin||p.jump)moving=true;
     }
     return moving;
   }
-  function outcome([blue,red]) {
-    if (blue.out && red.out) return 'draw';
-    if (red.out) return 0;
-    if (blue.out) return 1;
-    return null;
+  function survivors(pieces,side){
+    return pieces.filter(p=>p.side===side&&!p.out);
   }
-  function simulate(pair,who,angle,power) {
-    const copy=pair.map(p=>({...p}));
+  function outcome(pieces,win='all'){
+    const lost=[0,1].map(side=>{
+      const army=pieces.filter(p=>p.side===side);
+      if(win==='captain')return army[0].out;
+      return win==='first'?army.some(p=>p.out):army.every(p=>p.out);
+    });
+    return lost[0]&&lost[1]?'draw':lost[0]?1:lost[1]?0:null;
+  }
+  function available(m,key){
+    return key==='normal'||(m.config.allowed.includes(key)&&!m.used[m.turn].includes(key)&&Object.hasOwn(skills,key));
+  }
+  function marker(m,key,x,y,a=0){
+    const r=key==='tape'?56:0;
+    return fixed({kind:key,x,y,a,hx:r||126,hy:r||20,r,side:m.turn});
+  }
+  function canPlace(m,b){
+    const {x,y}=b,c=Math.abs(Math.cos(b.a)),s=Math.abs(Math.sin(b.a));
+    const mx=b.r||b.hx*c+b.hy*s,my=b.r||b.hy*c+b.hx*s;
+    if(x<mx+8||y<my+8||x>m.stage.w-mx-8||y>m.stage.h-my-8)return false;
+    const pad={...b,hx:b.hx+9,hy:b.hy+9,r:b.r?b.r+9:0};
+    return ![...m.pieces,...m.blocks,...m.traps,...m.stage.holes.map(h=>({...h,hx:h.r,hy:h.r,a:0}))].some(p=>!p.out && contact(p,pad));
+  }
+  // A single validated move is shared by the AI, pointer and keyboard.
+  function launch(m,action){
+    const {i,key='normal',angle=0,power=1}=action,p=m.pieces[i];
+    if(!p||p.out||p.side!==m.turn||!available(m,key)||m.moving)return false;
+    if(!Number.isFinite(angle)||!Number.isFinite(power)||power<0||power>1)return false;
+    if(key==='spin'&&(![-1,1].includes(action.release)||
+      ![action.left,action.right].every(t=>Number.isFinite(t)&&t>=.18&&t<=1)))return false;
+    if(key==='ruler'||key==='tape'){
+      const b=marker(m,key,action.x,action.y,angle);
+      if(!Number.isFinite(b.x+b.y+angle)||!canPlace(m,b))return false;
+      (key==='ruler'?m.blocks:m.traps).push(b);
+    }else if(key==='stick'){
+      p.glue=650+1600*clamp(power,0,1);p.squash=.2;
+    }else if(key==='bolt'){
+      const dart=body(p.x,p.y,angle,p.side,-1,0);
+      Object.assign(dart,{owner:i,projectile:true,hx:29,hy:9,mass:.69,inertia:225,drag:.64,bounce:.82});
+      shoot(dart,angle,power);dart.vx*=1.22;dart.vy*=1.22;
+      m.bolt=dart;
+    }else{
+      shoot(p,angle,power);
+      let factor=1;
+      if(key==='dash')factor=1.32;
+      if(key==='jump')p.jump=.18+.12*power;
+      if(key==='pen')factor=1+.16*clamp(action.clicks||1,1,3);
+      if(key==='spin'){
+        // Both ends load the pivot. Releasing the opposite end reverses torque.
+        const force=(action.left+action.right)*.5;
+        const arm=p.hx*(1-.12*p.soft);
+        const torque=arm*force*820;
+        p.spin=action.release*clamp(torque/p.inertia,3,22)*(action.braced?1.25:1);
+        p.curve=.019+.015*p.soft;
+      }
+      p.vx*=factor;p.vy*=factor;
+    }
+    if(key!=='normal')m.used[m.turn].push(key);
+    m.moving=true;m.ticks=0;
+    return true;
+  }
+  function tick(m,onHit,onFall){
+    const moving=step(m.pieces,onHit,onFall,m);
+    if(m.bolt?.out)m.bolt=null;
+    // Failsafe for a pinball trapped between bumper faces.
+    if(++m.ticks>1800){
+      for(const p of m.pieces)p.vx=p.vy=p.spin=p.jump=0;
+      m.bolt=null;return false;
+    }
+    return moving;
+  }
+  function finish(m){
+    const winner=outcome(m.pieces,m.config.win);
+    m.turn=1-m.turn;m.ply++;m.bolt=null;m.moving=false;
+    m.blocks=m.blocks.filter(b=>b.side!==m.turn);
+    m.traps=m.traps.filter(b=>b.side!==m.turn);
+    for(const p of m.pieces){
+      if(p.side===m.turn||p.glue===Infinity)p.glue=0;
+      p.squash=p.curve=0;
+    }
+    return winner;
+  }
+  function simulate(pieces,who,angle,power){
+    const copy=pieces.map(p=>({...p}));
     shoot(copy[who],angle,power);
-    for (let i=0;i<1800 && step(copy);i++) { /* fixed-step preview */ }
+    for(let i=0;i<1800&&step(copy);i++){}
     return copy;
   }
-
-  // Search a small cone then add an execution error. The AI uses the same
-  // board, maximum pull and collision solver as the human player.
-  function plan(pair,level,random=Math.random) {
-    const [target,me]=pair;
-    const dx=target.x-me.x, dy=target.y-me.y;
-    const direct=Math.atan2(dy,dx);
-    const cone=Math.min(.84,155/Math.hypot(dx,dy));
-    const n=[4,12,35][level];
-    const error=[.36,.16,.035][level];
-    const safety=p=>Math.min(p.x,W-p.x,p.y,H-p.y);
-    let best=-Infinity, angle=direct, power=.8;
-    for (let i=0;i<n;i++) {
-      const dir=direct+cone*(i===0?0:random()*2-1);
-      const strength=[.72,.83,.88][level]+random()*.29;
-      const pull=Math.min(1,strength);
-      const [them,us]=simulate(pair,1,dir,pull);
-      const value=us.out?(them.out?-150:-2000):them.out?1000+safety(us):
-        .65*safety(us)-safety(them)+.24*Math.hypot(them.x-target.x,them.y-target.y);
-      if (value>best) {best=value; angle=dir; power=pull;}
-    }
-    return {angle:angle+error*(random()*2-1),
-            power:clamp(power-(random()-.15)*error,.48,1)};
+  function cloneWorld(m){
+    return {...m,pieces:m.pieces.map(p=>({...p})),blocks:m.blocks.map(b=>({...b})),traps:m.traps.map(b=>({...b})),used:m.used.map(a=>a.slice())};
   }
-  return {W,H,A,B,CORNER,DT,SPEED,DRAG,setup,shoot,step,contact,outside,outcome,simulate,plan,clamp};
+  // Only the free-flight portion is visible. The player still has to
+  // predict the impulse, ricochets and possible friendly collisions.
+  function trace(m,action){
+    const sim=cloneWorld(m),path=[];
+    if(!launch(sim,action))return path;
+    const p=sim.bolt||sim.pieces[action.i];
+    const others=sim.pieces.filter((q,i)=>!q.out && i!==action.i).concat(sim.blocks);
+    for(let t=0;t<540;t++){
+      move(p,sim.stage);
+      if(outside(p.x,p.y,sim.stage,p.jump>0))break;
+      if(!p.jump && others.some(q=>contact(p,q)))break;
+      if(!p.jump && !p.projectile && sim.traps.some(b=>b.side!==p.side&&distance(p,b)<b.r+Math.min(p.hx,p.hy)))break;
+      if(t%3===0)path.push({x:p.x,y:p.y});
+      if(!p.vx&&!p.vy)break;
+    }
+    return path;
+  }
+  function preview(m,action){
+    const sim=cloneWorld(m);
+    if(!launch(sim,action))return null;
+    while(tick(sim)){}
+    return sim.pieces;
+  }
+  function choose(m,level,random=Math.random){
+    const side=m.turn,own=survivors(m.pieces,side),enemies=survivors(m.pieces,1-side);
+    const {w,h}=m.stage;
+    const attacks=['normal',...['jump','bolt','spin','dash','pen'].filter(k=>available(m,k))];
+    let best=-Infinity,choice;
+    const tries=[5,15,32][level];
+    for(let n=0;n<tries;n++){
+      const p=own[n%own.length];
+      const q=enemies[Math.floor(n/own.length)%enemies.length];
+      const dist=distance(p,q),cone=Math.min(.78,160/dist);
+      const angle=Math.atan2(q.y-p.y,q.x-p.x)+(n<own.length?0:cone*(random()*2-1));
+      const key=n<own.length?'normal':attacks[Math.floor(random()*attacks.length)];
+      const power=clamp((.66+.39*random())*(key==='pen'?.77:key==='dash'?.86:1),.25,1);
+      const action={i:m.pieces.indexOf(p),key,angle,power,release:random()<.5?1:-1,left:.8,right:.9,clicks:3};
+      const result=preview(m,action);
+      let score=key==='normal'?25:0;
+      result.forEach((r,i)=>{
+        if(m.pieces[i].out)return;
+        const safe=Math.min(r.x,w-r.x,r.y,h-r.y);
+        score+=(r.side===side?1:-1)*(r.out?-900:safe);
+      });
+      const winner=outcome(result,m.config.win);
+      if(winner!==null)score+=winner==='draw'?-200:winner===side?2500:-2500;
+      if(score>best){choice=action;best=score;}
+    }
+    if(best<0 && level>0){
+      // If the line of attack is blocked, consider defending for a turn.
+      const i=choice.i,p=m.pieces[i],q=enemies[0];
+      const a=Math.atan2(q.y-p.y,q.x-p.x);
+      for(const key of ['ruler','tape','stick']){
+        if(!available(m,key))continue;
+        const x=p.x+Math.cos(a)*170,y=p.y+Math.sin(a)*170,angle=a+Math.PI/2;
+        if(key==='stick'||canPlace(m,marker(m,key,x,y,angle)))return {i,key,x,y,angle,power:.92};
+      }
+    }
+    const error=[.34,.14,.034][level];
+    choice.angle+=error*(random()*2-1);
+    choice.power=clamp(choice.power-(random()-.15)*error,.38,1);
+    return choice;
+  }
+  function plan(pair,level,random){
+    return choose({...create(),turn:1,pieces:pair},level,random);
+  }
+  return {W,H,A,B,CORNER,DT,SPEED,DRAG,clamp,defaults,setup,create,shoot,step,contact,outside,slope,
+    outcome,survivors,simulate,plan,available,marker,canPlace,launch,tick,finish,choose,preview,trace,distance};
 })();
-if (typeof module!=='undefined') module.exports=Physics;
+if(typeof module!=='undefined')module.exports=Physics;

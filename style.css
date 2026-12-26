@@ -74,7 +74,7 @@ dialog p{font-size:15px;line-height:1.8}
   #score{font-size:1.63vw}
 }
 @media(max-aspect-ratio:4/5), (max-width:640px) and (orientation:portrait){
-  #game{--u:min(.22vw,.116vh);--pad:4vw;--top:calc(144 * var(--u));--bottom:calc(110 * var(--u));--size:calc(46 * var(--u))}
+  #game{--u:min(.22vw,.116vh);--pad:4vw;--top:calc(144 * var(--u));--bottom:calc(110 * var(--u));--size:calc(42 * var(--u))}
   h1{width:calc(198 * var(--u))}
   header{padding-top:calc(8 * var(--u));align-items:flex-start}
   nav{margin-top:calc(5 * var(--u))}
@@ -93,12 +93,12 @@ dialog p{font-size:15px;line-height:1.8}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (min-width:780px) and (min-height:540px){
-  dialog[data-anchor=settings]{margin:auto auto min(9vh,88px) 2.5vw}
-  dialog[data-anchor=question]{margin:auto 2.5vw min(9vh,88px) auto}
+  dialog[data-anchor=question]{margin:min(12vh,116px) 2.5vw auto auto}
+  dialog[data-anchor=settings]{margin:auto auto min(8vh,64px) 2.5vw}
+  dialog[data-anchor=kit],dialog[data-anchor=spinBox]{margin:auto 2.5vw min(8vh,64px) auto}
 }
 @media (max-width:420px){
   dialog{padding:22px 17px}
-  #settings #modeInfo{font-size:14px;letter-spacing:-.025em;min-height:3.6em;display:grid;align-items:center}
   .options button,.actions button{font-size:14px}
 }
 @media (max-height:460px) and (orientation:landscape){
@@ -117,4 +117,188 @@ dialog p{font-size:15px;line-height:1.8}
 @media (max-height:350px) and (orientation:landscape){
   #game{--top:14vh;--bottom:13vh}
   h1{width:min(19vw,35vh)}
+}
+
+/* Keep the controls and the play surface stationary across turns. */
+#mode{width:13em;border-radius:14px;min-height:3.4em;line-height:1.2}
+#opponent{display:block;font-size:.76em;opacity:.9;margin-top:.2em}
+#toolbox{display:flex;gap:6px;align-items:center}
+#skill{width:9.4em;background:#ffd64d;color:#162d49;border:2px solid var(--ink);box-shadow:inset 0 -3px #ebb02e,0 2px var(--ink);font-weight:900}
+#skill:disabled{background:#e1e4d6;box-shadow:inset 0 -3px #acbdaf;cursor:default}
+#cancelSkill{width:2.75em;padding:0}
+#hint{max-width:59%;text-align:center;font-size:1.17em;line-height:1.4}
+#panel{overscroll-behavior:contain}
+#panel[data-page=settings],#panel[data-page=kit]{width:min(690px,96vw);padding:14px 22px 20px}
+#panel[data-page=settings][open]{height:min(666px,91dvh);display:flex;flex-direction:column;overflow:hidden}
+#panel[data-page=settings] h2{font-size:21px;align-self:center}
+#settings{flex:1;display:flex;flex-direction:column;min-height:0}
+#pages{flex:1;overflow:auto;padding:3px;overscroll-behavior:contain;scrollbar-width:thin}
+#pages p,#kit p,#spinBox p{font-weight:700;font-size:14px;margin:9px 0;line-height:1.55}
+#ruleSummary{display:block;width:100%;background:#ffefbd;border:1.5px solid #d1a243;border-radius:12px;font-size:14px;height:42px;margin-top:12px}
+#tabs{margin:12px 0 15px;padding:5px;background:#dce7e5;border-radius:14px}
+.switches{display:flex;gap:5px}
+.switches button,#shuffle,#filter input,#filter select{height:40px;min-width:0;flex:1;padding:0 5px;border:1.6px solid #9aafbb;border-radius:10px;font-size:14px;background:#fffef9;color:var(--ink);font-weight:800}
+.switches button[aria-pressed=true],#tabs [aria-pressed=true]{background:#126fd4;color:#fff;border-color:#0b4999;box-shadow:inset 0 -3px #074d9c}
+.switches button:disabled,.skillTile:disabled{opacity:.48;cursor:default;translate:none;filter:saturate(.5)}
+#tabs button{background:none;border:0;font-size:16px}
+#pages button:focus-visible{outline-offset:-4px}
+.line{display:grid;grid-template-columns:108px 1fr;gap:4px;text-align:left;align-items:center;margin:15px 0;font-size:15px}
+#summary{display:grid;grid-template-columns:34% 1fr;gap:12px;text-align:left}
+#summary button{border:2px solid #afc0c4;background:#fff;border-radius:13px;padding:6px;font-size:14px;gap:4px}
+#summary .sample{flex-direction:column;grid-row:span 2}
+#summary .squadMini{justify-content:space-evenly}
+#stages{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#stages button{background:white;border:2px solid #b9c8c9;border-radius:12px;display:flex;flex-direction:column;gap:5px;padding:6px;font-size:14px}
+#stages button[aria-pressed=true],#entries button[aria-pressed=true]{background:#fff2c0;border-color:#ed9c0c}
+.sample canvas,#stages canvas{display:block;max-width:100%;width:100%;min-width:0;height:clamp(60px,10vh,92px);object-fit:contain}
+#stageNote{color:#0a5898}
+#fighters:not([hidden]){display:flex;flex-direction:column;height:100%;min-height:300px}
+#squads{display:grid;gap:6px}
+.squad{display:flex;align-items:center;gap:6px}
+.squad b,.squadMini b{color:#1064c4;font-size:14px;min-width:2.1em;text-align:center}
+.squad:nth-child(2) b,.squadMini:last-child b{color:#cc3025}
+.slot{flex:1;border:1.6px solid #9ab9d6;background:#ecf6ff;border-radius:12px;min-width:0;display:flex;gap:5px;align-items:center;padding:4px;height:54px;overflow:hidden}
+.squad:nth-child(2) .slot{border-color:#e9a8a0;background:#fff2ef}
+.squad .slot[aria-pressed=true]{border:3px solid #197ce5;background:#d3ebff}
+.squad:nth-child(2) .slot[aria-pressed=true]{border-color:#ed463a;background:#ffddd8}
+.slot span,.pick span{font-size:12px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+.thumbPic{width:45px;height:45px;max-width:100%;object-fit:contain;flex-shrink:0;pointer-events:none}
+#stats{display:flex;justify-content:space-evenly;align-items:center;gap:4px;background:#193955;color:white;font-size:13px;border-radius:10px;margin:8px 0;padding:4px 8px;min-height:42px}
+#stats strong{color:#ffdf7a}
+#stats span{white-space:nowrap}
+#filter{display:flex;gap:6px;margin-bottom:8px}
+#filter select{flex:.95}
+#filter input{padding-left:10px}
+#shuffle{flex:0 0 96px;color:#075688}
+#entries{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;overflow:auto;align-content:start;min-height:80px;scrollbar-width:thin;overscroll-behavior:contain}
+.pick{display:flex;flex-direction:column;padding:4px 2px;gap:3px;border:2px solid #d0dbd9;border-radius:10px;background:#fff;justify-content:flex-start;height:96px}
+.pick canvas{width:52px;height:52px}
+#entries p{grid-column:1/-1}
+#permissions{padding-bottom:2px}
+#permissions,#moves{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.skillTile{white-space:normal;border:1.6px solid #9aafbb;border-radius:12px;background:white;padding:8px;text-align:left;justify-content:flex-start;gap:9px;position:relative;min-height:68px}
+.skillTile[aria-pressed=true]{background:#fff6ce;border-color:#e8aa25}
+.skillTile>i{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:50%;background:#dbeeff;font:900 25px Arial;color:#0a58b4}
+.skillTile.item>i{color:#bc4c1e;background:#ffdfc2}
+.skillTile b{display:block;font-size:14px}
+.skillTile:disabled b{padding-right:49px}
+.skillTile small{font-size:12px;font-weight:600;display:block;line-height:1.45;color:#405569}
+.skillTile mark{position:absolute;right:7px;top:6px;font-size:11px;background:transparent;color:#ab5800}
+#panel[data-page=settings] .actions{margin-top:10px;flex:none}
+#jig{height:182px;position:relative;touch-action:none;background:#ebf2f1;border:2px dashed #8ca2ae;border-radius:16px;overflow:hidden}
+#pivotBar{position:absolute;width:80%;height:51px;background:linear-gradient(90deg,#fffde8 15%,#1374ec 15% 85%,#fffde8 85%);left:10%;top:12px;border:2px solid var(--ink);border-radius:10px;box-shadow:0 4px #7894a2}
+#pivotBar{color:white;line-height:48px;font-size:14px}
+#pivotBar.boost{background:#07735f}
+#jig button{position:absolute;border:2px solid var(--ink);box-shadow:0 3px var(--ink);border-radius:24px;background:#ffdb69;width:23%;height:48px;font-size:14px;touch-action:none;translate:none}
+#endL{left:3%}#endR{right:3%}
+#jig .end{top:12px;cursor:grab}
+#jig .thumb{top:74px;width:19%;height:58px;background:#ffd7b9;font-size:12px}
+#thumbL{left:29%}#thumbR{right:29%}
+#jig button.pressed{background:#99e3ba}
+#release{margin-top:9px}
+#spinNote{min-height:3em}
+#panel[data-page=spinBox] .actions,#panel[data-page=kit] .actions{margin-top:12px}
+@media (max-width:640px){
+  #panel[data-page=settings],#panel[data-page=kit]{padding:10px 10px 14px}
+  #panel[data-page=settings]{width:97vw}
+  #panel[data-page=settings] h2{font-size:18px}
+  #tabs{margin:7px 0 10px}
+  #tabs button{font-size:14px}
+  .switches button,#filter input,#filter select,#shuffle{font-size:12px;padding:1px 3px}
+  .switches{gap:3px}
+  .line{grid-template-columns:72px 1fr;font-size:12px;margin:9px 0}
+  #summary{grid-template-columns:35% 1fr;gap:4px}
+  #summary button,#stages button{font-size:12px;padding:4px;white-space:normal;gap:1px}
+  #stages{gap:4px}
+  #entries{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #shuffle{flex-basis:65px}
+  #squads,.squad{gap:3px}
+  .slot{flex-direction:column;gap:0;height:65px;padding:2px}
+  .slot span{font-size:10px;line-height:1.15;max-height:24px;overflow:hidden}
+  .thumbPic{height:32px;width:32px}
+  .pick{height:89px}
+  .pick canvas{width:47px;height:47px}
+  .pick span{font-size:11px}
+  #stats{font-size:11px;flex-wrap:wrap;gap:2px;min-height:48px}
+  #stats strong{width:100%}
+  #moves,#permissions{gap:5px}
+  .skillTile{padding:5px;display:block;min-height:93px}
+  .skillTile b{font-size:12px}
+  .skillTile:disabled b{padding-right:0}
+  #ruleSummary{font-size:12px;margin-top:7px;height:36px}
+  .skillTile small{font-size:11px}
+  .skillTile>i{width:22px;height:22px;font-size:18px}
+  .skillTile mark{font-size:10px}
+}
+@media (max-aspect-ratio:4/5),(max-width:640px) and (orientation:portrait){
+  #hint{max-width:96%;font-size:1em}
+  #mode{min-height:3.05em}
+  #toolbox,#mode{font-size:.92em}
+  #mode{width:13em}
+  #skill{width:9em;padding:0 .5em}
+  #game{--bottom:calc(119 * var(--u))}
+  nav{gap:calc(6 * var(--u))}
+  h1{width:calc(178 * var(--u))}
+}
+@media (orientation:landscape) and (max-height:540px){
+  #hint{font-size:1em;max-width:52%}
+  #hint svg{display:none}
+  #mode,#skill{font-size:1em;padding:0 .6em}
+  #mode{width:11.8em}
+  #skill{width:8.3em}
+  #panel[data-page=settings] h2{display:none}
+  #tabs{margin:0 34px 5px 0;padding:1px}
+  #panel[data-page=settings]{padding:6px 12px 10px}
+  #panel[data-page=settings] .actions{margin-top:4px}
+  #tabs button{height:32px;font-size:13px}
+  #fighters:not([hidden]){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:32px minmax(0,1fr) auto;min-height:150px;gap:4px}
+  #squads{grid-row:1 / 3;grid-column:1;align-content:start}
+  #stats{grid-column:1;grid-row:3;margin:0;min-height:38px}
+  #filter{grid-row:1;grid-column:2;margin:0;min-width:0}
+  #entries{grid-row:2/4;grid-column:2;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #filter input,#filter select,#shuffle{font-size:11px;height:32px;flex:1;padding:0}
+  #filter #shuffle{flex:0 0 56px}
+  #entries .pick{height:82px}
+  #entries .pick canvas{width:44px;height:44px}
+  .slot{height:59px;flex-direction:column;gap:0;padding:0}
+  .slot span{font-size:10px}
+  .slot .thumbPic{height:30px;width:30px}
+  #stats{font-size:10px;flex-wrap:wrap}
+  #power{font-size:1em}
+  #power>div{width:8em}
+}
+
+@media (max-height:690px){
+  #summary .sample canvas{height:54px}
+  #summary{gap:3px}
+  #summary .squadMini{padding:1px}
+  #summary .thumbPic{height:30px;width:30px}
+  .line{margin:6px 0}
+}
+@media (orientation:landscape) and (max-height:540px){
+  #match:not([hidden]){display:grid;grid-template-columns:39% 1fr;gap:4px 12px;align-items:center}
+  #match #summary{grid-row:1/4;gap:4px;grid-template-columns:36% 1fr}
+  #match #summary button{font-size:11px;padding:1px;gap:1px}
+  #summary .thumbPic{width:19%;height:auto}
+  #summary .sample canvas{height:42px}
+  #ruleSummary{grid-row:4;grid-column:1;margin:0;font-size:11px;height:34px}
+  #match .line{font-size:11px;margin:0;grid-template-columns:63px 1fr}
+  #match .switches button{font-size:11px;padding:0;height:34px}
+  #match .switches{gap:2px}
+}
+@media (max-width:650px) and (orientation:landscape){
+  #match #summary{grid-template-columns:1fr;grid-template-rows:36px 28px 28px}
+  #match #summary .sample{grid-row:auto;flex-direction:row}
+  #summary .sample canvas{height:32px;width:50%}
+  #summary .thumbPic{height:24px}
+  #ruleSummary{font-size:10px}
+}
+
+@media (min-width:641px){
+  #laws p{margin:7px 0}
+  #permissions .skillTile{padding:6px 8px}
+}
+@media (max-height:350px) and (orientation:landscape){
+  #filter input,#filter select,#filter #shuffle{font-size:10px}
+  #stats{padding:2px 4px}
 }
