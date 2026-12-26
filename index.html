@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#164a49">
+<title>消しゴム落とし</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg transform='rotate(-24 32 32)'%3E%3Crect x='2' y='14' width='60' height='36' rx='5' fill='white' stroke='%2315314b' stroke-width='3'/%3E%3Cpath d='M14 14h37v36H14z' fill='%23237df4'/%3E%3Cpath d='M20 23h25m-25 6h20' stroke='white' stroke-width='4'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="sound" viewBox="0 0 24 24"><path fill="currentColor" stroke-width="1.5" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8.5q3 3.5 0 7M19 5q6 7 0 14"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path fill="currentColor" stroke-width="1.5" d="M3 9h4l5-4v14l-5-4H3z"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="reduce" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></symbol>
+  <symbol id="ask" viewBox="0 0 24 24"><path d="M7 8C7 2 17 2 17 8c0 3.3-5 3.2-5 7" stroke-width="3.3"/><circle cx="12" cy="20" r="1.85" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="retry" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></symbol>
+  <symbol id="gamepad" viewBox="0 0 24 24"><path d="M8 6h8c4 0 5 2 6 11q-.4 4-4 1l-3-3H9l-3 3q-4 3-4-1C3 8 4 6 8 6Z"/><path d="M6 11h4M8 9v4m7-2h.1m2.4-1.8h.1"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+  <symbol id="hand" viewBox="0 0 32 32"><path d="M11 17V6a2 2 0 0 1 4 0v8-2a2 2 0 0 1 4 0v3-2a2 2 0 0 1 4 0v3-1a2 2 0 0 1 4 1v4c0 4-3 6-3 9H13c-1-5-7-7-8-12-1-3 2-4 4-2z" fill="#fffdf0" stroke="#223450"/><path d="M6 5h-4l2-2M20 5h6l-2-2" stroke="#ffc747" stroke-width="2"/></symbol>
+  <symbol id="star" viewBox="0 0 32 32"><path d="m16 2 4.4 8.9 9.6 1.4-7 6.9 1.7 9.8-8.7-4.7L7.3 29 9 19.2 2 12.3l9.6-1.4Z"/></symbol>
+</svg>
+<main id="game">
+  <canvas id="room" aria-hidden="true"></canvas>
+  <canvas id="field" tabindex="0" role="application" aria-label="消しゴム落としの机。引っぱって離すか、左右キーで向き、上下キーで強さを選び、スペースで弾きます。"></canvas>
+  <header>
+    <h1><canvas id="logo" width="840" height="240">消しゴム落とし</canvas></h1>
+    <div id="score" aria-live="polite">
+      <div class="plate blue"><b id="blueName">あなた</b><span class="stars" id="blueStars"></span></div>
+      <div class="versus"><i>VS</i><small>3本先取</small></div>
+      <div class="plate red"><b id="redName">CPU</b><span class="stars" id="redStars"></span></div>
+    </div>
+    <nav>
+      <button id="audio" aria-label="効果音を切る" title="効果音を切る"><svg><use href="#sound"/></svg></button>
+      <button id="help" aria-label="遊び方" title="遊び方"><svg><use href="#ask"/></svg></button>
+      <button id="full" aria-label="全画面" title="全画面"><svg><use href="#expand"/></svg></button>
+    </nav>
+  </header>
+  <footer>
+    <button id="mode"><svg><use href="#gamepad"/></svg><span id="opponent">CPU・ふつう</span><svg class="arrow"><use href="#up"/></svg></button>
+    <div id="hint" role="status"><svg><use href="#hand"/></svg><strong>青い消しゴムを引っぱって、はなそう！</strong></div>
+    <div id="power" hidden><span>パワー</span><div><i></i></div><output>0%</output></div>
+    <button id="reset"><svg><use href="#retry"/></svg>やり直す</button>
+  </footer>
+  <div id="callout" hidden></div>
+</main>
+<dialog id="panel" aria-labelledby="heading">
+  <button id="closePanel" aria-label="閉じる"><svg><use href="#close"/></svg></button>
+  <h2 id="heading"></h2>
+  <section id="rules" hidden>
+    <p><b>相手の消しゴムを机から落とそう！</b><br>青と赤が交互に弾き、先に3本取れば勝ち。</p>
+    <p>飛ばしたい方向の<b>逆に引っぱって</b>、離すと発射。長く引くほど強く飛びます。机のどこから引いてもOK。引き始めに戻すとキャンセルできます。</p>
+    <p>角に当てると相手が回転！ 中心が机を出たら落下です。両方落ちたら引き分け。次の一本は先攻と後攻を入れ替えます。</p>
+    <p class="keys">← → 向き　↑ ↓ 強さ　Space 発射<br>Shift ＋ 矢印で微調整　Esc でキャンセル</p>
+  </section>
+  <section id="settings" hidden>
+    <div class="options" id="players">
+      <button value="cpu">CPU対戦</button><button value="local">2人対戦</button>
+    </div>
+    <p id="modeInfo"></p>
+    <div class="options" id="levels">
+      <button value="0">やさしい</button><button value="1">ふつう</button><button value="2">つよい</button>
+    </div>
+    <p class="note">新しく始めると、得点は0に戻ります。</p>
+  </section>
+  <p id="question" hidden>両方の得点を0に戻して、最初から始めます。</p>
+  <div id="result" hidden><span></span><b>−</b><span></span></div>
+  <div class="actions"><button id="secondary">戻る</button><button id="primary">対戦開始</button></div>
+</dialog>
+<script src="physics.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
