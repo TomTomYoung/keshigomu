@@ -272,7 +272,27 @@ $('lineup').innerHTML = Array.from(
 $('lineup').onchange = (e) => selectTrait(+e.target.value);
 for (const id of ['count', 'arena', 'opponent', 'rule']) $(id).onchange = settingsInfo;
 const fields = { arena: 'map', size: 'scale', opponent: 'ai', count: 'n', rule: 'rule', goal: 'goal' };
+let bookPlace = 0;
+$('lineup').addEventListener('focusin', e => {
+  if (/^p[01][0-3]$/.test(e.target.id)) bookPlace = +e.target.id[1]*4 + +e.target.id[2];
+});
+$('openBook').onclick = () => {
+  const count = +$('count').value;
+  PlayerGuide.open({
+    dim: 3,
+    place: bookPlace % 4 < count ? bookPlace : 0,
+    teams: [0,1].map(s => Array.from({length:count}, (_,i) => +$('p'+s+i).value)),
+    pick(s,i,id,launch) {
+      bookPlace = s*4+i;
+      $('p'+s+i).value = id;
+      selectTrait(id);
+      if (launch) $('applySettings').click();
+      else $('p'+s+i).focus();
+    }
+  });
+};
 function settings() {
+  bookPlace = 0;
   releaseAll();
   for (const [id, key] of Object.entries(fields)) $(id).value = cfg[key];
   $('pinned').checked = cfg.pinned;
@@ -938,6 +958,7 @@ function frame(t) {
 (async () => {
   try {
     await Promise.all([R.init(), $('atlas').decode(), $('effects').decode()]);
+    PlayerGuide.applyLink(cfg.ids);
     init3D();
     sizeView();
     start();

@@ -54,6 +54,7 @@ else if(location.hash==='#soft')config.sides=[[116,11,2,0],[84,12,111,53]];
 else if(location.hash!=='#eraser'){
   config.arena=14;config.sides=[[159,116,11,176],[173,84,12,167]];
 }
+PlayerGuide.applyLink(config.sides);
 const shotNames={spin:'支点スピン',spot:'打点打ち'};
 const actionName=key=>shotNames[key]||Skills[key]?.[0]||'引っぱり';
 let aim,pointer,cpuPlan,skill,placing,placed,notice='';
@@ -760,6 +761,7 @@ function openPanel(key,page='match'){
   cancelAim();screen=key;
   panel.dataset.anchor=phase==='end'?'center':key;
   panel.dataset.page=key;
+  $('openBook').hidden=key!=='settings';
   const [heading,primary,secondary]={
     settings:['対戦設定','対戦開始','戻る'],
     rules:['遊び方','閉じる',''],

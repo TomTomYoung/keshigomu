@@ -170,5 +170,14 @@ const Menu=(()=>{
   }
 
   init();
+  $('openBook').onclick=()=>PlayerGuide.open({
+    dim:2,place:side*4+slot,
+    teams:form.sides.map(s=>s.slice(0,form.size)),
+    pick(s,i,id,launch){
+      side=s;slot=i;form.sides[s][i]=id;
+      if(launch)$('primary').click();
+      else tab('fighters');
+    }
+  });
   return {open,kit,paintIcons,winText};
 })();

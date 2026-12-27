@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#122f44">
+<meta name="description" content="消しゴム落としの全選手を2D・3Dで見比べよう。姿、重さ、反発、滑り、通常打ちの実測記録から対戦相手も選べます。">
+<title>出撃選手名鑑｜消しゴム落とし</title>
+<style>body{margin:0;background:#f4f5ee}#guideRoot{height:100vh;height:100dvh}</style>
+</head>
+<body>
+<div id="guideRoot"></div>
+<img id="portraits2" src="portraits2.webp" hidden alt="">
+<img id="portraits3" src="portraits3.webp" hidden alt="">
+<template id="bookStyle"><link rel="stylesheet" href="book.css"></template>
+<script src="../roster.js"></script>
+<script src="trials.js"></script>
+<script src="book.js"></script>
+<script>PlayerGuide.mount(document.getElementById('guideRoot'))</script>
+</body></html>

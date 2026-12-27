@@ -116,9 +116,14 @@
   <section id="kit" hidden><p>一本につき各1回。技や道具を選んで使おう。</p><div id="moves"></div></section>
   <p id="question" hidden>両方の得点を0に戻して、最初から始めます。</p>
   <div id="result" hidden><span></span><b>−</b><span></span></div>
-  <div class="actions"><button id="secondary">戻る</button><button id="primary">対戦開始</button></div>
+  <div class="actions"><button id="secondary">戻る</button><button id="openBook" hidden>選手名鑑</button><button id="primary">対戦開始</button></div>
 </dialog>
 <script src="roster.js"></script>
+<img hidden id="portraits2" src="guide/portraits2.webp" alt="">
+<template id="bookStyle"><link rel="stylesheet" href="guide/book.css"></template>
+<script src="guide/trials.js"></script>
+<script src="guide/book.js"></script>
+
 <script src="arenas.js"></script>
 <script src="curd.js"></script>
 <script src="soft.js"></script>

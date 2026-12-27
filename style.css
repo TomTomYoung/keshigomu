@@ -386,3 +386,5 @@ dialog p{font-size:15px;line-height:1.8}
   #stages button{padding:2px}
   #pages #stageNote{margin-bottom:3px}
 }
+#panel #openBook{background:#c5f4e8;color:#114948}
+@media(max-width:380px){#panel[data-page=settings] .actions button{font-size:13px}}

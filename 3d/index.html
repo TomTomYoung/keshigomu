@@ -26,7 +26,7 @@
  </div>
 </div>
 <dialog id="settings" aria-labelledby="settingsTitle"><div id="options">
- <div class="title"><h2 id="settingsTitle">対戦設定</h2><button type="button" class="close" data-icon="x" aria-label="閉じる"></button></div>
+ <div class="title"><h2 id="settingsTitle">対戦設定</h2><button type="button" id="openBook">選手名鑑</button><button type="button" class="close" data-icon="x" aria-label="閉じる"></button></div>
  <div class="scroll">
  <div class="cols wide"><label>対戦場<select id="arena"></select></label><label>机の広さ<select id="size"></select></label></div>
  <p id="desc"></p>
@@ -50,6 +50,11 @@
 <dialog id="result"><h2></h2><p></p><footer><button id="change">対戦設定</button><button class="play" id="again">もう一度</button></footer></dialog>
 <div id="loading">机を準備しています…</div>
 <script src="vendor/three.js"></script><script src="vendor/rapier.js"></script>
-<script src="../roster.js"></script><script src="../arenas.js"></script>
+<script src="../roster.js"></script>
+<img hidden id="portraits3" src="../guide/portraits3.webp" alt="">
+<template id="bookStyle"><link rel="stylesheet" href="../guide/book.css"></template>
+<script src="../guide/trials.js"></script>
+<script src="../guide/book.js"></script>
+<script src="../arenas.js"></script>
 <script src="art3d.js"></script><script src="world.js"></script><script src="play.js"></script>
 </body></html>
