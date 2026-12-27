@@ -93,6 +93,7 @@ function three(){
  return [+value.toFixed(2),a.sphere?'sphere':a.tofu?'tofu':a.gel?'gel':p.soft>=.09?'yield':'rigid']
  }
  return Roster.list.map(p=>{
+ if(p.id%20===0)console.log('model',p.id);
  const [distance,type]=trial(p,false),[push]=trial(p,true);return [type,distance,push]
  })
 }
@@ -101,6 +102,11 @@ function three(){
  try{
  const data=[];
  for(const dim of [2,3]){
+ if(dim===2&&process.argv.includes('--only-3d')){
+   const old=require('node:vm').runInNewContext(fs.readFileSync(file('trials.js'),'utf8')+';EraserTrials');
+   data.push(old.map(row=>row.slice(0,4)));
+   continue;
+ }
  const p=await b.newPage({offline:true,viewport:{width:1080,height:740}});
  const output=path.join(tmp,dim+'.html');
  fs.writeFileSync(output,execFileSync(process.execPath,[path.join(base,'tools',dim===2?'bundle.js':'bundle-3d.js')],{maxBuffer:25000000}));

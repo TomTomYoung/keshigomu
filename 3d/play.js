@@ -957,7 +957,7 @@ function frame(t) {
 }
 (async () => {
   try {
-    await Promise.all([R.init(), $('atlas').decode(), $('effects').decode()]);
+    await Promise.all([R.init(), $('effects').decode()]);
     PlayerGuide.applyLink(cfg.ids);
     init3D();
     sizeView();

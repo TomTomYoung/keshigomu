@@ -341,35 +341,13 @@ function spawn({
   mass
 }) {
   const id = p?.id,
-    round = !!p?.r || ['bumper', 'roll', 'cap'].includes(kind),
+    round = (p?.r && Sections[id][0] === Sections[id][2]) || ['bumper', 'roll', 'cap'].includes(kind),
     sphere = id === 162 || (id >= 134 && id <= 145);
   const tofu = id === 8 || (id >= 11 && id <= 16) || (id >= 21 && id <= 25),
     pud = id >= 84 && id <= 89,
     gel = pud || [2, 53, 58, 111, 116].includes(id) || p?.model === 'rubber';
   if (p) {
-    w = p.hx * 2 * U;
-    d = p.hy * 2 * U;
-    h = sphere
-      ? w
-      : tofu
-        ? 0.98
-        : pud
-          ? 1.15
-          : id === 116
-            ? 0.96
-            : id === 111
-              ? 0.37
-              : id === 53
-                ? 0.42
-                : p.group === 11
-                  ? 0.59
-                  : p.model === 'cap'
-                    ? 0.61
-                    : p.group === 13
-                      ? 0.465
-                      : round
-                        ? 0.77
-                        : 0.67;
+    [w,h,d] = Sections[id].slice(0,3).map(mm => mm / 20);
     mass = p.mass;
   } else {
     h = h || props[kind][0];
@@ -439,7 +417,14 @@ function spawn({
     o.cols.push(a);
     return a;
   }
-  if (tofu) {
+  const organic = p && !tofu && !sphere && !gel && id>0 && id<148;
+  if (organic) {
+    const solid = toy(o);
+    // Use supporting vertices of the rendered surface. Holes and very small recesses
+    // remain visual details within the convex envelope. Keep original points for burning.
+    o.support = PlayerSolids.support(solid);
+    collider(R.ColliderDesc.convexHull(o.support));
+  } else if (tofu) {
     for (let ix = -1; ix <= 1; ix++)
       for (let iz = -1; iz <= 1; iz++) {
         const a = (ix * w) / 3,
@@ -468,7 +453,7 @@ function spawn({
         turnQ(0)
       );
   }
-  if (p) toy(o);
+  if (p) { if (!organic) toy(o); }
   else if (kind === 'crumb') box(skin, w, h, d, '#fffce0', 0, 0, 0, 0.032);
   else prop(skin, kind, w, h, d);
   o.shadow = plane(
@@ -760,6 +745,8 @@ function surface(o) {
           const cell = o.cells.find((c) => c.c === a);
           a.setHalfExtents(V(o.w / 6, o.h / 2, o.d / 6).multiplyScalar(o.scale));
           a.setTranslationWrtParent(V(cell.x, 0, cell.z).multiplyScalar(o.scale));
+        } else if (o.support) {
+          a.setShape(R.ColliderDesc.convexHull(o.support.map(v=>v*o.scale)).shape);
         } else if (o.hulls) {
           const coords = o.hulls[o.cols.indexOf(a)]
             .flatMap(([x, z]) => [x, -o.h / 2, z, x, o.h / 2, z])

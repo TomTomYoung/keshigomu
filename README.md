@@ -4,7 +4,7 @@
 
 [3D版の遊び方と起動方法](3d/README.md)　立体の机で角を打ち、穴やジャンプ台を越える別バージョンです。2D版は引き続きこのフォルダの `index.html` で遊べます。
 
-[出撃選手名鑑](https://tomtomyoung.github.io/physics/keshigomu/guide/)　全179選手を2D・3Dで比較して、そのまま対戦できます。ゲーム内では「対戦設定」→「選手名鑑」から編成できます。[試射条件と生成方法](guide/README.md)
+[出撃選手名鑑](https://tomtomyoung.github.io/physics/keshigomu/guide/)　全179選手を2D・3Dで比較して、そのまま対戦できます。[選手の立体・図面](https://tomtomyoung.github.io/physics/keshigomu/guide/?view=3) からGLBとAltSpice製図JSONを個別に保存できます。ゲーム内では「対戦設定」→「選手名鑑」から編成できます。[試射条件と生成方法](guide/README.md)
 
 ## 一手ごとに打法を選ぶ
 

@@ -83,8 +83,7 @@ const PlayerGuide = (() => {
     if (p.trait) return p.trait+'。'+(k==='gel'?families.gel:p.drag<=.65?'少し弱めに打つと、机からの飛び出しを抑えられます。':
       p.drag>1.3?'短い距離から相手に当てましょう。':p.r?'丸い縁で相手の側面をかすめ、斜めに押し出せます。':'角を当てて相手の向きを変えることもできます。');
     if(k==='yield'){
-      const shape=p.r?'円盤形':p.hx>p.hy*1.6?'長方形':'角形';
-      return '表面がたわむ'+shape+'の駒。'+profileTip(p,d);
+      return '衝撃で表面がたわみます。'+profileTip(p,d);
     }
     if(k==='rigid') return '形が崩れない硬い駒。'+profileTip(p,d);
     return families[k];
@@ -225,6 +224,7 @@ const PlayerGuide = (() => {
       bio.innerHTML=`
         <div class="stage" style="--tint:${tints[p.group]}">
           ${portrait(current)}
+          ${typeof InspectPlayer==='undefined'?'':'<button class="inspect" data-action="inspect">'+icon('cube')+'立体・図面</button>'}
           <div class="stamp"><b>#${no(current)}</b></div>
           <button data-action="favorite" class="fav" aria-label="お気に入り" aria-pressed="${fav}">${icon('star')}</button>
         </div>
@@ -281,6 +281,9 @@ const PlayerGuide = (() => {
       else if(a==='clear'){
         group.value=-1;order.value=0;search.value='';filter='all';refresh();
       }
+      else if(a==='inspect')InspectPlayer.open(root,current,show,id=>{
+        if(id!==current){choose(id);if(!mobile.matches)$(`[data-id="${id}"]`)?.scrollIntoView({block:'nearest'});}
+      });
       else if(a==='back')listView();
       else if(a==='favorite'){
         if(favorites.has(current))favorites.delete(current);else favorites.add(current);
