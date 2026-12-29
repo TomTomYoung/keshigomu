@@ -222,12 +222,73 @@ async function checkPreview(browser) {
         start();
         const o = chosen,
           w = o.cols[0].radius();
-        fire();
+        // Check reversible wobble below the new fracture threshold.
+        fire(0.7);
         for (let i = 0; i < 9; i++) step();
         check(o.cols[0].radius() > w, 'deformation ' + id);
         report[id] = o.cols[0].radius() / w;
       }
+      cfg.ids = [[84], [0]];
+      start();
+      fire(1);
+      check(chosen.out && zones.length === 0, 'pudding crushed without a tofu patch');
+      settle();
+      check(winner === 1, 'crushing counts as a loss');
+
+      cfg.ids = [[11, 0], [0, 0]];
+      cfg.n = 2;
+      start();
+      const origin = pos(chosen);
+      fire(1);
+      check(chosen.out && live(0).length === 1, 'self fracture');
+      settle();
+      const patch = zones.find(q => q.kind === 'curd');
+      check(phase === 'aim' && patch && patch.mesh && patch.x === origin.x, 'lasting curd patch');
+      const rider = chosen, before = pos(rider);
+      rider.b.setTranslation(V(patch.x, rider.h / 2, patch.z), true);
+      surface(rider);
+      check(rider.inCurd && rider.b.linearDamping() >= 5, 'curd brakes on contact');
+      rider.b.setTranslation(before, true);
+      surface(rider);
+      check(!rider.inCurd && rider.b.linearDamping() < 1, 'normal grip after leaving curd');
+      cfg.n = 1;
+      cfg.ids = [[167], [0]];
+      cfg.scale = 5;
+      start();
+      check(zones.length === 0, 'fresh round clears curd');
+      shoot(chosen, V(1,0,0), 1);
+      check(hands[0].pain === 100 && hands[1].pain === 0, 'iron at full power');
+      settle();
+      for (let i = 0; i < 3; i++) {
+        check(phase === 'aim' && active === 1, 'opponent retains turn');
+        shoot(chosen, V(-1,0,0), 0.06);
+        settle();
+        check(active === 0 && Damage.turns(hands[0]) === 3-i, 'owner turns only');
+        check(!shoot(chosen, V(1,0,0), 0.5) && phase === 'aim', 'cannot flick');
+        if (!i) {
+          skill = 'pen'; clicks = 1;
+          check(shoot(chosen, V(1,0,0), 0.06) && hands[0].pain === 66, 'pen during recovery');
+        } else restTurn();
+        settle();
+      }
+      check(!hands[0].pain && !hands[0].locked, 'three turns to heal');
+      cfg.scale = 1;
       cfg.ids = [[0], [0]];
+      start();
+      chosen.life = 0.2;
+      check(!retire(chosen), '80 percent survives');
+      chosen.life = 0.199;
+      check(retire(chosen), 'over 80 percent retires');
+      start();
+      hands[1] = { pain: 100, locked: true };
+      active = 1; chosen = live(1)[0];
+      const opts = cfg.allow;
+      cfg.allow = [];
+      cpu();
+      check(phase === 'moving' && hands[1].pain === 66, 'CPU rests without tools');
+      settle();
+      cfg.allow = opts;
+      report.damage = 'OK';
       cfg.map = 6;
       start();
       fire(0.69);

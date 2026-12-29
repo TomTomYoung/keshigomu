@@ -1,7 +1,7 @@
 // Ground contact in desk coordinates. Only a moving, grounded body samples
 // fields. Preview, AI, and live games use the same routine and separate ink.
 const Surface=(()=>{
-  const label={water:'水で濡れた',fire:'着火',steam:'消火',heat:'加熱',oil:'オイル付着',glue:'のりで減速',sand:'砂で減速',magnet:'磁力で引き寄せ',wax:'ろうで滑走',slime:'スライムで滑走',sticky:'粘着で減速',curd:'豆腐片で減速',rim:'穴の縁',ash:'焼失'};
+  const label={water:'水で濡れた',fire:'着火',steam:'消火',heat:'加熱',oil:'オイル付着',glue:'のりで減速',sand:'砂で減速',magnet:'磁力で引き寄せ',wax:'ろうで滑走',slime:'スライムで滑走',sticky:'粘着で減速',mash:'崩れた豆腐で減速',curd:'豆腐片で減速',rim:'穴の縁',ash:'焼失'};
   function signal(m,p,type){
     if(p.chunk)return;
     m.effect={name:p.name,type,ticks:m.ticks};
@@ -165,6 +165,10 @@ const Surface=(()=>{
         slide=Math.min(slide,.26);kind=type;
         if(type==='water'&&!p.damp)wet(m,p,.4);
       }
+    }
+    for(const z of m.curds){
+      if((z.x-p.x)**2+(z.y-p.y)**2>=(z.r+pad)**2)continue;
+      brake=Math.max(brake,3.9);angular=Math.max(angular,3.2);kind='mash';
     }
     p.surfaceType=kind;
     if(kind&&!p.out)signal(m,p,kind);

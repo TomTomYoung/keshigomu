@@ -285,6 +285,11 @@ const Curd=(()=>{
     if(p.glue){p.vx=0;p.vy=0;p.spin=0;p.curd.press=old.curd.press;}
     return true;
   }
+  // Separate the struck edge as moving crumbs. The rest becomes a ground patch.
+  function shatter(p,angle,world){
+    const u=Math.cos(angle-p.a),v=Math.sin(angle-p.a);
+    fracture(p,{x:0,y:0},u,v,2.4,world);
+  }
   function hit(p,patch,sign,impulse,closing,world){
     const m=p.curd;
     if(!m||closing<48)return false;
@@ -315,6 +320,6 @@ const Curd=(()=>{
     if(load>=1)return !!fracture(p,spot,u,v,load,world);
     return false;
   }
-  return {level,init,pullBack,local,copy,relax,squeeze,release,kick,hit,contact,percent,W,H,D,N};
+  return {level,init,pullBack,local,copy,relax,squeeze,release,kick,hit,shatter,contact,percent,W,H,D,N};
 })();
 if(typeof module!=='undefined')module.exports=Curd;

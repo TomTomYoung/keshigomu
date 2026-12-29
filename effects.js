@@ -60,6 +60,8 @@ const BattleFX=(()=>{
       if(!live())return;
       tracks.clear();
       const p=m.pieces[a.i],dir=a.angle||0,size=.68+a.power*.42,side=p.side?'red':'blue';
+      if(a.key==='rest')return;
+      if(p.retired){emit('split',p,260,.49,dir,material(p)||'tofu',30);return;}
       switch(a.key){
         case 'carve':emit('stomp',a,280,.48,null,'sand',18);break;
         case 'oil':emit('splash',a,175,.36,dir,'glue',8);break;
@@ -124,6 +126,7 @@ const BattleFX=(()=>{
         case 'steam':case 'heat':emit('',p,138,.31,null,'cream',6);break;
         case 'water':emit('splash',p,246,.48,dir,k,24);break;
         case 'magnet':emit('loop',p,222,.42,null,k,8,p);break;
+        case 'mash':emit('',p,145,.29,null,'tofu',12);break;
         case 'sand':emit('stomp',p,212,.44,null,k,15);break;
         case 'glue':case 'sticky':emit('press',p,182,.34,dir,k,14);break;
         case 'slime':case 'wax':emit('splash',p,182,.34,dir,k,14);break;

@@ -7,6 +7,7 @@
 <title>消しゴム落とし</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg transform='rotate(-24 32 32)'%3E%3Crect x='2' y='14' width='60' height='36' rx='5' fill='white' stroke='%2315314b' stroke-width='3'/%3E%3Cpath d='M14 14h37v36H14z' fill='%23237df4'/%3E%3Cpath d='M20 23h25m-25 6h20' stroke='white' stroke-width='4'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="condition.css">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -49,8 +50,9 @@
     <button id="pan" aria-pressed="false" title="ドラッグで視点移動">移動</button>
     <canvas id="overview" width="180" height="106" aria-label="全体図。タップして移動"></canvas>
   </div>
+ <div id="condition" aria-label="指ダメージと駒の破損率"></div>
   <footer>
-    <div id="methods" role="group" aria-label="毎回選べる打法">
+    <div id="methods" role="group" aria-label="打法">
       <button value="normal" aria-pressed="true">引っぱり</button>
       <button value="spot" aria-pressed="false">打点打ち</button>
       <button value="spin" aria-pressed="false">支点スピン</button>
@@ -70,13 +72,15 @@
   <h2 id="heading"></h2>
   <section id="rules" hidden>
     <p id="currentRules"></p>
+    <p><b>指ダメージ</b>　硬く重い駒ほど強打で指を痛めます。60以上になると、0に戻るまで指で弾けません。鉄の円盤を全力で弾くと100。次の自分の3手は道具・押し付け・「指を休める」で、1手に34ずつ回復します。チーム内で指は共通です。</p>
+    <p><b>破損率</b>　豆腐やプリンは強く打つだけでも壊れます。道具で指を守っても、駒には衝撃が伝わります。破損率が80%を超えた駒は落下と同じ扱いでリタイア。崩れた豆腐の白い跡はその一本の間、両軍の駒を減速させます。</p>
     <p>上の倍率ボタンで盤面の広さを設定。「手元」で拡大し、「全体」で戻ります。「移動」を選ぶとドラッグで見回せます。全体図を押すとその位置へ移動します。</p>
     <p><b>素材ごとに狙い方が変わります。</b> スライムは引いた側が伸び、ぶつかると横に広がります。プリンは上面が揺れ、強打で欠けます。生卵は黄身が破れると滑りやすくなります。</p>
-    <p id="curdRule"><b>豆腐は当たった場所から欠けます。</b> 最大の塊を引き続き操作できます。残った割合が小さいほど軽くなります。切れ端にもぶつかります。</p>
+    <p id="curdRule"><b>豆腐は当たった場所から欠けます。</b> 最大の塊を引き続き操作できます。欠けるほど軽くなります。切れ端にもぶつかります。</p>
     <p><b>引っぱり</b>は飛ばす方向の逆へ。<b>打点打ち</b>は駒の好きな所から飛ばす方向へ払う。黄の＋が重心。引き始めまで戻すと中止できます。</p>
     <p><b>支点スピン</b>は駒の端を引いて離すとそのまま発射。片手なら引いた端と方向で回転が変わります。両手なら左右の端を引き、片方を先に離します。両親指で緑の支点も押さえると回転が強まります。</p>
     <p>文具も動き、連鎖して相手に当たります。棒磁石は鉄を引き、同極は反発、異極は引き合います。削った穴の縁は進路を曲げ、中心で落下します。</p>
-    <p>水に入ると濡れて滑り、接触相手も濡れます。火が移ると焦げ、燃え尽きると脱落。水や砂で消火できます。ライターオイルは滑り、つながった油にも火が広がります。金属は熱を運び、水分が多い食材には焦げ目がつきます。</p>
+    <p>水に入ると濡れて滑り、接触相手も濡れます。火が移ると焦げ、破損率が80%を超えると脱落。水や砂で消火できます。ライターオイルは滑り、つながった油にも火が広がります。金属は熱を運び、水分が多い食材には焦げ目がつきます。</p>
     <p>砂とのりは減速。スライムの跡は次の手では滑り、その後2手は粘着。相手の豆腐片に当たると勢いが落ちます。</p>
     <p>駒の中心が机の外に出るか、穴に入ると落下。味方にも当たります。同じ一手で両軍が敗北条件を満たすと引き分け。次の一本は先攻を交代します。</p>
     <p>左下の「対戦設定」で対戦場や選手を変更。「ルール」で許可した技と道具は、右下から<b>各軍が一本につき各1回</b>使えます。</p>
@@ -87,7 +91,7 @@
     <div id="pages">
       <div id="match">
         <div id="summary"></div>
-        <div id="duel" class="switches"><button value="core">片重り対蓋</button><button value="tofu">絹ごし対木綿</button><button value="soft">スライム対プリン</button><button value="rubber">消しゴム同士</button></div>
+        <div id="duel" class="switches"><button value="core">片重り対蓋</button><button value="tofu">絹ごし対木綿</button><button value="soft">スライム対プリン</button><button value="rubber">消しゴム同士</button><button value="iron" title="鉄の円盤と豆腐の2対2・全滅戦">鉄と豆腐<br>2対2</button></div>
         <button id="ruleSummary"></button>
         <div class="line"><b>先取本数</b><div class="switches" id="goals"><button value="1">1本</button><button value="2">2本</button><button value="3">3本</button></div></div>
         <div class="line"><b>チーム人数</b><div class="switches" id="sizes"><button value="1">1対1</button><button value="2">2対2</button><button value="3">3対3</button><button value="4">4対4</button></div></div>
@@ -113,12 +117,13 @@
       </div>
     </div>
   </section>
-  <section id="kit" hidden><p>一本につき各1回。技や道具を選んで使おう。</p><div id="moves"></div></section>
+  <section id="kit" hidden><p>各1回。道具と押し付けは指を34回復。超突進・飛び越しは指を使います。</p><div id="moves"></div></section>
   <p id="question" hidden>両方の得点を0に戻して、最初から始めます。</p>
   <div id="result" hidden><span></span><b>−</b><span></span></div>
   <div class="actions"><button id="secondary">戻る</button><button id="openBook" hidden>選手名鑑</button><button id="primary">対戦開始</button></div>
 </dialog>
 <script src="roster.js"></script>
+<script src="damage.js"></script><script src="condition.js"></script>
 <img hidden id="portraits2" src="guide/portraits2.webp" alt="">
 <template id="bookStyle"><link rel="stylesheet" href="guide/book.css"></template>
 <script src="guide/trials.js"></script>

@@ -83,7 +83,7 @@ function three(){
  const len=Roster.list[0].hx*2*U;
  const a=spawn({p,x:0,z:0,side:0,num:0}),b=spawn({p:Roster.list[0],x:len*2,z:withTarget?0:48,side:1,num:0});
  if(!withTarget)portrait(a);
- chosen=a;phase='aim';active=0;turn=1;skill='';
+ chosen=a;phase='aim';active=0;turn=1;skill='';hands=Damage.hands();
  shoot(a,V(1,0,0),.6);
  let ticks=0;while(phase==='moving'&&ticks++<1000)step();
  if(a.out||b.out||phase==='moving')throw Error('range '+p.id);

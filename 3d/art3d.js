@@ -414,6 +414,7 @@ function toy(o) {
 }
 function puddle(g, q) {
   const colors = {
+    curd: '#fff7d7',
     fire: '#612317',
     water: '#1db2ef',
     glue: '#ffe292',
@@ -429,7 +430,16 @@ function puddle(g, q) {
     m = group(g, q.x, 0.014 + Math.random() * 0.005, q.z);
   q.mesh = m;
   m.scale.set(q.a, 1, q.b);
-  if (q.kind === 'magnet') {
+  if (q.kind === 'curd') {
+    const pulp = cyl(m, 0.96, 0.016, mat(c, { transparent: true, opacity: 0.71 }), 0, 0.004, 0, 30);
+    pulp.castShadow = false;
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4, r = 0.17 * Math.sqrt(i);
+      const chip = box(m, 0.15, 0.06 + (i % 4) * 0.012, 0.12, i % 3 ? '#fffef5' : '#f8e5bd',
+        Math.cos(a) * r, 0.045, Math.sin(a) * r, 0.013);
+      chip.rotation.y = i * 1.7;
+    }
+  } else if (q.kind === 'magnet') {
     for (const r of [0.33, 0.66, 1]) torus(m, r, 0.007, mat(c, { transparent: true, opacity: 0.48 }));
     for (const i of [-1, 1])
       box(m, 0.11, 0.019, 0.09, i === 1 ? '#df4144' : '#2772c8', i * 0.055, 0.016, 0, 0.007);

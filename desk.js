@@ -79,6 +79,23 @@ const Desk=(()=>{
       }else oil(c,{...z,...q,rx:v.tall?z.ry:z.rx,ry:v.tall?z.rx:z.ry},t+z.x);
     }
     for(const line of lines.values())stroke(c,line,48,t);
+    for(const z of m.curds){
+      const q=point(z.x,z.y);
+      c.save();c.translate(q.x,q.y);c.scale(z.r/96,z.r/96);
+      c.beginPath();
+      for(let i=0;i<80;i++){
+        const a=i*tau/80,r=91+5*sin(7*a)+4*cos(13*a);
+        c.lineTo(cos(a)*r,sin(a)*r);
+      }
+      c.closePath();c.fillStyle='#fff6dca8';c.fill();
+      c.strokeStyle='#fff9ea';c.lineWidth=3;c.stroke();
+      for(let i=0;i<31;i++){
+        c.save();c.rotate(i*2.4);c.translate(Math.sqrt(i)*14,0);c.rotate(i*5.4);
+        c.fillStyle='#a3754294';c.fillRect(-8,-5,16,15);
+        c.fillStyle=i%3?'#fffef0':'#f6e5bd';c.fillRect(-8,-8,16,15);c.restore();
+      }
+      c.restore();
+    }
     for(const h of m.stage.holes)if(h.placed)hole(c,{...h,...point(h.x,h.y)});
     for(const a of m.scars){
       const q=point(a.x,a.y);

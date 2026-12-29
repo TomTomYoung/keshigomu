@@ -1,0 +1,15 @@
+#condition,#dock #condition{display:flex;align-items:center;justify-content:center;gap:clamp(6px,1vw,14px);width:max-content;max-width:99vw;min-height:37px;padding:3px 10px;border-radius:13px;background:#102b39f5;color:#faffff;font:bold clamp(12px,1.1vw,16px)/1.35 "Yu Gothic","Noto Sans CJK JP",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 2px 6px #081c2840;pointer-events:none}
+#condition>b{padding:2px 7px;border-radius:7px;color:white}
+#condition>strong{color:#8aecd0}
+#condition>strong:empty{display:none}
+#condition .risk{color:#ffda65}
+#condition #rest{pointer-events:auto;cursor:pointer;color:#132a3d;background:#ffe16f;box-shadow:inset 0 -2px #d19d2c;font-size:inherit;border-radius:8px;padding:0 10px;min-height:30px;height:30px}
+#game #condition{position:absolute;bottom:calc(var(--bottom) + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%)}
+@media(max-width:480px),(max-height:540px){
+ #condition,#dock #condition{font-size:clamp(10px,3.06vw,12px);gap:6px;padding:2px 5px;min-height:32px}
+ #condition #rest{padding:0 6px;height:28px;min-height:28px}
+}
+@media(max-width:370px){
+ #condition,#dock #condition{font-size:10px;gap:4px;padding-inline:4px}
+ #condition>b{padding-inline:4px}
+}

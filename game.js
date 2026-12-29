@@ -55,7 +55,7 @@ else if(location.hash!=='#eraser'){
   config.arena=14;config.sides=[[159,116,11,176],[173,84,12,167]];
 }
 PlayerGuide.applyLink(config.sides);
-const shotNames={spin:'支点スピン',spot:'打点打ち'};
+const shotNames={rest:'指を休める',spin:'支点スピン',spot:'打点打ち'};
 const actionName=key=>shotNames[key]||Skills[key]?.[0]||'引っぱり';
 let aim,pointer,cpuPlan,skill,placing,placed,notice='';
 const visuals=BattleFX.create(reduce);
@@ -71,7 +71,7 @@ function resize(){
   cancelAim();
   const {width,height}=$('game').getBoundingClientRect();
   const top=$('camera').getBoundingClientRect().bottom;
-  const bottom=document.querySelector('footer').getBoundingClientRect().top;
+  const bottom=document.querySelector('footer').getBoundingClientRect().top-($('condition').offsetHeight||37)-4;
   const tall=height>width*1.18;
   const dpr=Math.min(devicePixelRatio||1,2);
   const {w:ww,h:hh}=world.stage;
@@ -116,9 +116,10 @@ function controls(){
   const active=phase==='ready',key=pickKey();
   const any=config.allowed.some(k=>Physics.available(world,k));
   for(const b of $('methods').children){
-    b.disabled=!active;
-    b.setAttribute('aria-pressed',String(b.value===key));
+    b.disabled=!active||!Physics.available(world,b.value);
+    b.setAttribute('aria-pressed',String(b.value===key&&Physics.available(world,key)));
   }
+  $('methods').setAttribute('aria-label',world.hands[turn].locked?'指を回復中':'打法');
   $('cancelSkill').hidden=!active||!skill||!!shotNames[key];
   $('toolbox').hidden=!config.allowed.length;
   $('skill').disabled=!active||!any||(key==='pen'&&skill.clicks>=3);
@@ -126,7 +127,14 @@ function controls(){
     skill.clicks<3?'ノック '+skill.clicks+'/3':'最大 3/3':active&&key==='ruler'?'定規を回す':any?'技・道具':'使用済み';
   $('skill').title=active&&key==='pen'&&skill.clicks<3?'ノック数を増やす':$('skill').textContent;
 }
+function showDamage(){
+  const p=selectedPiece(),key=pickKey(),h=world.hands[turn];
+  const next=phase==='ready'&&aim&&aim.power>=(key==='stick'?.18:.06)?
+    Physics.forecast(world,{...skill,...aim,i:selected}):null;
+  Condition.show(turn,h,Physics.broken(p),next,phase==='ready'&&!aim,key,p.out);
+}
 function hint(){
+  showDamage();
   const showPower=phase==='ready'&&!!aim&&!deploy();
   field.className=phase!=='ready'?'busy':aim?'aiming':'';
   $('power').hidden=!showPower;$('hint').hidden=showPower;
@@ -147,6 +155,8 @@ function hint(){
   if(phase==='ready'){
     const p=selectedPiece(),key=pickKey();
     if(notice)text=notice;
+    else if(!Physics.available(world,key))text=config.allowed.some(k=>Physics.available(world,k))?
+      '指を休めるか、技・道具を選ぼう':'「指を休める」で交代';
     else if(key==='stick')text='長押しで密着、離して固定';
     else if(key==='spot')text='駒の打ちたい所から、飛ばす方向へ払う';
     else if(key==='spin')text='黄の端を引いて離す。緑の支点を押さえると強化';
@@ -154,13 +164,12 @@ function hint(){
     else if(key==='carve')text='空き場所を押して削る。引くと穴が広がる';
     else if(deploy())text=Skills[key][0]+'を空き場所に置いて交代';
     else if(key==='pen')text='ノックで加速！ 引っぱって発射';
-    else if(skill)text=Skills[key][0]+'！ 引っぱって発射';
+    else if(skill)text=actionName(key)+'！ 引っぱって発射';
     else if(p.model&&config.size===1)text=p.name+'　'+(p.cx||p.cy?'黄の＋が重心　引いて発射':'引っぱって発射');
     else if(p.gel&&p.gel.ruptured)text=p.name+'　黄身が破れて滑りやすい！';
     else if(p.curd){
       const tag=(turn?'赤':'青')+(config.size>1?String(p.slot+1):'');
-      const amount=Curd.percent(p);
-      text=tag+' '+p.name+(amount<100?'　残り '+amount+'%':'')+'　引っぱって弾こう';
+      text=tag+' '+p.name+'　引っぱって弾こう';
     }
     else if(config.size>1)text=(turn?'赤':'青')+String(p.slot+1)+' '+p.name+'　自軍の駒を選んで弾こう';
     else if(p.id!==0)text=(turn?'赤':'青')+'の'+p.name+'を引っぱって発射';
@@ -169,6 +178,10 @@ function hint(){
   else if(phase==='moving')text=who(turn)+(skill?'　'+actionName(skill.key):' のショット！');
   else if(winner==='draw')text='引き分け！ もう一本';
   else text=who(winner)+'が一本獲得！';
+  if(phase==='moving'&&world.retirements.length){
+    const {name,loss,tofu}=world.retirements.at(-1);
+    text=name+'　破損 '+loss+'%でリタイア'+(tofu?'！ 白い跡で減速':'');
+  }
   $('hint').querySelector('strong').innerHTML=text;
   $('hint').querySelector('svg').style.display=phase==='ready'&&!skill&&config.size===1?'':'none';
 }
@@ -201,7 +214,7 @@ function fire(){
     cancelAim();notice='ここには置けません。空き場所を選ぼう';hint();return;
   }
   visuals.fire(world,action);
-  const quiet=deploy()||pickKey()==='stick';
+  const quiet=deploy()||pickKey()==='stick'||pickKey()==='rest';
   if(!quiet)noise(.21,.12+aim.power*.24,2600);
   effect(quiet?160:385,90,.09,.12,true);
   placed=quiet;forget();aim=placing=null;fraction=0;setPhase('moving');
@@ -269,7 +282,7 @@ function update(dt){
   if(phase!=='moving')return;
   const fx=world.effect;
   if(fx&&world.ticks-fx.ticks<105){
-    $('hint').querySelector('strong').textContent=fx.name+'　'+Surface.label[fx.type];
+    if(!world.retirements.length)$('hint').querySelector('strong').textContent=fx.name+'　'+Surface.label[fx.type];
   }else if(fx){world.effect=null;hint();}
   let rollingPiece=null,bestSpeed=0;
   for(const group of [pair,world.blocks])for(const p of group)if(!p.out){
@@ -282,7 +295,9 @@ function update(dt){
   if(placed&&elapsed<.55)return;
   fraction+=dt;
   while(fraction>=DT){
+    const lost=world.retirements.length;
     const rolling=Physics.tick(world,hit,fall);
+    if(lost!==world.retirements.length){scores();hint();}
     fraction-=DT;
     visuals.step(world);
     for(const p of falling)p.fall+=DT;
@@ -414,7 +429,7 @@ function piece(p,i){
     else Curd.pullBack(p,aim.angle,aim.power);
   }
   const pos=point(p.x,p.y),key=pickKey();
-  if(p.ash)return;
+  if(p.ash||p.retired)return;
   const f=p.out?Math.min(1,p.fall/.5):0;
   if(f===1)return;
   const hole=world.stage.holes.some(h=>Physics.distance(h,p)<h.r);
@@ -449,7 +464,11 @@ function piece(p,i){
   ctx.restore();
   if(!p.chunk&&!p.out)Desk.overlay(ctx,p,{x:v.x,y:v.y-lift},a,reduce.matches?0:time,view);
   if(config.size>1&&!p.out&&!p.chunk){
-    const k=clamp(.56/view.s,1,5.8),x=pos.x,y=pos.y-lift-p.hy*.72;
+    const k=clamp(.56/view.s,1,5.8);
+    // Keep the number outside the silhouette, even on a zoomed-out desk.
+    const reach=Math.abs(p.hx*Math.cos(a))+Math.abs(p.hy*Math.sin(a));
+    const x=pos.x+(pos.x+reach+40*k>view.w?-1:1)*(reach+19*k);
+    const y=pos.y-lift-p.hy*.6;
     const captain=config.win==='captain'&&p.slot===0;
     Extras.disk(ctx,x,y,16*k,colors[p.side],captain?'#ffd62e':'#fff',3*k);
     ctx.font='900 '+20*k+'px Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
@@ -507,9 +526,9 @@ function tag(p,i){
   if(y+h+gap+49*k>view.h && y-h-gap-49*k>0)dir=-1;
   const offset=active&&!reduce.matches?Math.sin(time*4)*3:0;
   const label=p.id===11?'絹ごし':p.id===12?'木綿':p.id===84?'プリン':p.name;
-  const percent=p.damage?Math.round((1-p.damage)*100):p.gel?Math.round(100*p.mass/p.gel.baseMass):p.curd?Curd.percent(p):100;
+  const percent=Damage.percent(Physics.broken(p));
   const state=(p.damp?' 濡れ':p.oily?' 油':'')+(p.toast?' 焦げ':'');
-  const text=(p.curd||p.gel||p.model?name(i)+'・'+label:name(i))+(percent<100?' '+percent+'%':'')+state;
+  const text=(p.curd||p.gel||p.model?name(i)+'・'+label:name(i))+(percent?' 破損'+percent+'%':'')+state;
   ctx.save();ctx.font='900 21px Arial,"Noto Sans CJK JP",sans-serif';
   const half=Math.min(148,ctx.measureText(text).width/2+15);
   ctx.restore();
@@ -542,6 +561,17 @@ function tag(p,i){
 }
 function guide(p) {
   const {x,y}=point(p.x,p.y);
+  if(Damage.retired(Physics.forecast(world,{...skill,...aim,i:selected}).damage)){
+    const k=1/view.s;
+    const angle=angleOnScreen(p.a);
+    const offset=Math.abs(p.hx*Math.sin(angle))+Math.abs(p.hy*Math.cos(angle))+32*k;
+    const tx=clamp(x,68*k,view.w-68*k),ty=y<offset+18*k?y+offset:y-offset;
+    ctx.save();ctx.translate(tx,ty);ctx.scale(k,k);
+    rounded(-61,-15,122,30,10,'#b6292c','#fff4de',2);
+    ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='bold 15px sans-serif';ctx.fillText('打つと破壊',0,1);
+    ctx.restore();return;
+  }
   const a=angleOnScreen(aim.angle);
   ctx.save();ctx.translate(x,y);ctx.rotate(a);
   if(pickKey()==="pen")Extras.pen(ctx,skill.clicks);
@@ -550,7 +580,7 @@ function guide(p) {
   ctx.lineJoin=ctx.lineCap='round';
   ctx.beginPath();ctx.moveTo(0,0);
   const vx=Math.cos(a), vy=Math.sin(a);
-  if(world.blocks.length||world.stage.holes.length||world.pools.length||world.pieces.some(p=>p.model==='magnet')||config.span>1||world.marks.length||world.stage.zones.length||p.cx||p.cy||pickKey()==='spot'||pickKey()==='spin'||[2,7,8].includes(config.arena)){
+  if(world.blocks.length||world.stage.holes.length||world.pools.length||world.curds.length||world.debris.length||world.pieces.some(p=>p.model==='magnet')||config.span>1||world.marks.length||world.stage.zones.length||p.cx||p.cy||pickKey()==='spot'||pickKey()==='spin'||[2,7,8].includes(config.arena)){
     const stamp=[aim.angle,aim.power,selected,skill?.key,skill?.clicks,aim.spot?.x,aim.spot?.y,aim.release,aim.left,aim.right,aim.braced,aim.leverage].join('/');
     if(aim.pathKey!==stamp){
       aim.path=Physics.trace(world,{...skill,...aim,i:selected});aim.pathKey=stamp;
@@ -613,8 +643,8 @@ function draw(){
   }
   const waiting=phase==='ready'||phase==='thinking';
   if(waiting){
-    if(!aim&&!shotNames[pickKey()])active(selectedPiece());
-    else if(aim&&aim.power&&pickKey()!=='stick'&&!deploy())guide(selectedPiece());
+    if(!aim&&!shotNames[pickKey()]&&Physics.available(world,pickKey()))active(selectedPiece());
+    else if(aim&&aim.power&&!['stick','rest'].includes(pickKey())&&!deploy())guide(selectedPiece());
   }
   for(const p of world.debris)piece(p,-1);
   pair.forEach((p,i)=>{if(i!==selected)piece(p,i);});
@@ -670,6 +700,7 @@ field.addEventListener('pointerdown',e=>{
   const direct=pickKey()==='spin';
   if(phase!=='ready'||pointer||panel.open||e.button!==0||(!direct&&!e.isPrimary))return;
   e.preventDefault();wake();field.focus({preventScroll:true});notice='';
+  if(!Physics.available(world,pickKey())){hint();return;}
   if(direct&&fingerDown(e))return;
   if(fingers.size)return;
   const at=fromEvent(e),key=pickKey();
@@ -714,6 +745,7 @@ document.addEventListener('keydown',e=>{
     if(i>=0){selected=i;cancelAim();Camera.center();field.focus({preventScroll:true});
 }return;
   }
+  if(!Physics.available(world,pickKey()))return;
   if(pickKey()==='spot'&&/^[wasd]$/i.test(e.key)){
     const p=selectedPiece(),a=angleOnScreen(p.a),u=hoverSpot||{x:0,y:0},k=e.key.toLowerCase();
     const x=k==='a'?-8:k==='d'?8:0,y=k==='w'?-8:k==='s'?8:0;
@@ -814,11 +846,15 @@ $('secondary').onclick=()=>{
 };
 $('closePanel').onclick=back;
 for(const b of $('methods').children)b.onclick=()=>{
-  if(phase!=='ready'||pointer)return;
+  if(phase!=='ready'||pointer||!Physics.available(world,b.value))return;
   Camera.aim();
   selectAction(b.value==='normal'?null:{key:b.value});
   if(b.value!=='normal'&&view.zoom>1)Camera.center();
   field.focus({preventScroll:true});
+};
+$('rest').onclick=()=>{
+  if(phase!=='ready'||panel.open||pointer||fingers.size||!Physics.available(world,'rest'))return;
+  cancelAim();skill={key:'rest'};aim={angle:0,power:1};fire();
 };
 $('skill').onclick=()=>{
   if(phase!=='ready'||pointer)return;

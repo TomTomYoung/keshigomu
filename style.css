@@ -388,3 +388,7 @@ dialog p{font-size:15px;line-height:1.8}
 }
 #panel #openBook{background:#c5f4e8;color:#114948}
 @media(max-width:380px){#panel[data-page=settings] .actions button{font-size:13px}}
+#duel button[value=iron]{line-height:1.02}
+@media(max-width:405px) and (orientation:portrait){
+  #duel button{white-space:normal;line-height:1.12}
+}

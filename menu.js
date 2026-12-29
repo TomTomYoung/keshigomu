@@ -3,7 +3,7 @@ const Menu=(()=>{
   const $=id=>document.getElementById(id);
   const winText={all:'相手を全員落とせば一本。',captain:'相手の大将（1番）を落とせば一本。',first:'相手を誰か1人落とせば一本。'};
   const keys=Object.keys(Skills);
-  const preset={none:[],tech:keys.slice(0,3),items:keys.slice(3),all:keys};
+  const preset={none:[],tech:keys.filter(k=>!Damage.items.includes(k)),items:Damage.items,all:keys};
   const rubbers=[Art.eraser(0),Art.eraser(1)];
   let form,side,slot;
   function init(){
@@ -61,7 +61,8 @@ const Menu=(()=>{
     mark('players',form.mode);mark('levels',form.level);mark('sizes',form.size);mark('goals',form.goal);
     for(const b of $('levels').children)b.disabled=form.mode==='local';
     const blue=form.sides[0][0],red=form.sides[1][0];
-    mark('duel',form.size>1?'':blue===159&&red===173?'core':blue===116&&red===84?'soft':blue===11&&red===12?'tofu':!blue&&!red?'rubber':'');
+    const iron=form.size===2&&blue===167&&red===167&&form.sides[0][1]===11&&form.sides[1][1]===12;
+    mark('duel',iron?'iron':form.size>1?'':blue===159&&red===173?'core':blue===116&&red===84?'soft':blue===11&&red===12?'tofu':!blue&&!red?'rubber':'');
     const s=Arenas[form.arena];
     const win={all:'全滅戦',first:'先落とし',captain:'大将戦'}[form.win];
     const tech=form.allowed.filter(key=>preset.tech.includes(key)).length;
@@ -72,7 +73,16 @@ const Menu=(()=>{
     Extras.preview($('summary').querySelector('canvas'),s.id,form.span);paintIcons();
   }
   buttons('duel',v=>{
-    form.size=1;slot=0;
+    slot=0;
+    if(v==='iron'){
+      form.size=2;form.win='all';
+      form.sides.forEach((team,side)=>{
+        const ids=[167,11+side];
+        form.sides[side]=[...new Set([...ids,...team,0,116,84,2])].slice(0,4);
+      });
+      match();return;
+    }
+    form.size=1;
     const pair=v==='core'?[159,173]:v==='tofu'?[11,12]:v==='soft'?[116,84]:[0,0];
     form.sides.forEach((team,side)=>{
       const slot=team.indexOf(pair[side]);
@@ -124,6 +134,9 @@ const Menu=(()=>{
         jelly:'震えてちぎれる',cream:'つぶれやすい',ball:'弾んで復元',glass:'強打で割れる',rigid:'硬い駒'};
       $('stats').firstElementChild.textContent+='　'+(p.trait||trait[Soft.kind(p.id)]);
     }
+    const limit=Damage.limits(p.id);
+    if(limit)$('stats').firstElementChild.textContent+='　通常打ち '+Math.round(limit[0]*100)+'%までひびなし';
+    else if(p.group===13)$('stats').firstElementChild.textContent+='　全力で指＋'+Damage.handAfter(Damage.hands()[0],p,'normal',1).pain;
     mark('entries',p.id);paintIcons();
   }
   function entries(){
@@ -147,7 +160,7 @@ const Menu=(()=>{
   function tile(key,flag,used,pin){
     const [name,base,icon]=Skills[key];
     const desc=key==='ruler'?(pin?'固定。':'衝突で動く。')+base:base;
-    const text=used?'使用済み':flag===undefined?'':flag?'✓':'';
+    const text=used==='locked'?'指を回復中':used?'使用済み':flag===undefined?'':flag?'✓':'';
     return '<button class="skillTile '+(preset.items.includes(key)?'item':'tech')+'" value="'+key+'" '+(used?'disabled ':'')+
         (flag===undefined?'':'aria-pressed="'+flag+'"')+'><i>'+icon+'</i><div><b>'+name+'</b><small>'+desc+'</small></div><mark>'+text+'</mark></button>';
   }
@@ -165,7 +178,7 @@ const Menu=(()=>{
     form.allowed=form.allowed.includes(key)?form.allowed.filter(k=>k!==key):[...form.allowed,key];laws();
   });
   function kit(m,selected){
-    $('moves').innerHTML=keys.filter(key=>m.config.allowed.includes(key)).map(k=>tile(k,undefined,!Physics.available(m,k),m.config.pin)).join('');
+    $('moves').innerHTML=keys.filter(key=>m.config.allowed.includes(key)).map(k=>tile(k,undefined,m.used[m.turn].includes(k)?true:!Physics.available(m,k)?'locked':false,m.config.pin)).join('');
     buttons('moves',selected);
   }
 

@@ -4,6 +4,7 @@
 <meta name="theme-color" content="#132b39"><title>消しゴム落とし 3D</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 42'%3E%3Cg transform='rotate(-25 21 21)'%3E%3Crect x='2' y='11' width='38' height='20' rx='4' fill='%23fffdf1'/%3E%3Cpath fill='%230085f0' d='M9 11h22v20H9z'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../condition.css">
 </head><body>
 <img hidden id="effects" src="../effects.webp" alt="">
 <canvas id="view" aria-label="机の上の対戦場"></canvas><canvas id="overlay"></canvas>
@@ -19,6 +20,7 @@
 <div id="toast" role="status"></div>
 <div id="dock">
  <div id="tools" hidden></div>
+ <div id="condition" aria-label="指ダメージと駒の破損率"></div>
  <div id="hint" aria-live="polite"></div>
  <div class="bar">
   <button data-mode="pull" data-icon="pull">引っぱり</button><button data-mode="hit" data-icon="hit">打点打ち</button><button data-mode="spin" data-icon="spin">支点スピン</button>
@@ -31,6 +33,7 @@
  <div class="cols wide"><label>対戦場<select id="arena"></select></label><label>机の広さ<select id="size"></select></label></div>
  <p id="desc"></p>
  <div class="cols"><label>対戦相手<select id="opponent"><option value="2">CPU・ふつう</option><option value="1">CPU・やさしい</option><option value="3">CPU・つよい</option><option value="0">ふたりで交代</option></select></label><label>チーム人数<select id="count"></select></label></div>
+ <button type="button" id="ironPair">鉄と豆腐で2対2　全滅戦</button>
  <div id="lineup"></div><p id="traits"></p>
  <details><summary>勝利条件・技・道具・文具の固定</summary>
  <div class="cols"><label>勝利条件<select id="rule"><option value="all">全滅戦</option><option value="chief">大将戦（1番を落とす）</option><option value="first">先落とし（誰か1人）</option></select></label><label>先取本数<select id="goal"><option value="1">1本</option><option value="2">2本</option><option value="3">3本</option></select></label></div>
@@ -40,18 +43,21 @@
 </div></dialog>
 <dialog id="help"><div class="title"><h2>遊び方</h2><button class="close" data-icon="x" aria-label="閉じる"></button></div>
 <div class="scroll"><h3>相手を机から落とそう</h3><p>自分の駒をひとつ選び、交互に打ちます。机のふちに乗っている限りセーフ。両軍が同じ手で負けたら引き分けです。</p>
-<h3>毎回選べる3つの打法</h3><p>引っぱり　机のどこからでも、飛ばす方向と逆に引いて離します。矢印が長いほど強い一手になります。</p>
+<h3>強さの選び方</h3><p><b>指ダメージ</b>　硬く重い駒ほど強打で指を痛めます。60以上になると、0に戻るまで指で弾けません。鉄の円盤を全力で弾くと100。次の自分の3手は道具・押し付け・「指を休める」で、1手に34ずつ回復します。チーム内で指は共通です。</p>
+    <p><b>破損率</b>　豆腐やプリンは強く打つだけでも壊れます。道具で指を守っても、駒には衝撃が伝わります。破損率が80%を超えた駒は落下と同じ扱いでリタイア。崩れた豆腐の白い跡はその一本の間、両軍の駒を減速させます。</p>
+<h3>3つの打法</h3><p>引っぱり　机のどこからでも、飛ばす方向と逆に引いて離します。矢印が長いほど強い一手になります。</p>
 <p>打点打ち　駒を直接狙い、当てたい点から進行方向にはじきます。側面の下、上面、角で力のかかり方が変わります。</p>
 <p>支点スピン　長辺の片端を引き、離すと反対の端を支点に回転します。タッチでは両端を別々に引き、先に片方を離せます。</p>
 <p>技と道具は各陣営が一本につき各1回。技や道具をもう一度選ぶと解除できます。狙いを戻すか Esc キーで打ち消せます。</p>
 <h3>視点と選手交代</h3><p>駒が動いているときは盤面の長押しでスロー再生。右ドラッグか回転ボタンで見回し、ホイールか ＋／− で拡大縮小。真上から狙うこともできます。チーム戦は味方をタップ、または 1〜4 キーで選びます。</p>
-<h3>机の上で起きること</h3><p>火が燃え移ると焦げて軽くなり、燃え尽きると脱落。水で濡れると消火し、滑る跡が残ります。砂とのりは減速、油は滑って引火。磁石は鉄を引き寄せ、同極は反発します。状態の時間は駒が動いている間だけ進みます。</p></div>
+<h3>机の上で起きること</h3><p>火が燃え移ると焦げて軽くなり、破損率が80%を超えると脱落。水で濡れると消火し、滑る跡が残ります。砂とのりは減速、油は滑って引火。磁石は鉄を引き寄せ、同極は反発します。状態の時間は駒が動いている間だけ進みます。</p></div>
 </dialog>
 <dialog id="result"><h2></h2><p></p><footer><button id="change">対戦設定</button><button class="play" id="again">もう一度</button></footer></dialog>
 <div id="loading">机を準備しています…</div>
 <script src="vendor/three.js"></script><script src="vendor/rapier.js"></script>
 <script src="sections.js"></script><script src="solids.js"></script>
 <script src="../roster.js"></script>
+<script src="../damage.js"></script><script src="../condition.js"></script>
 <img hidden id="portraits3" src="../guide/portraits3.webp" alt="">
 <template id="bookStyle"><link rel="stylesheet" href="../guide/book.css"></template>
 <script src="../guide/trials.js"></script>

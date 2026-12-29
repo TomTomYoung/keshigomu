@@ -87,6 +87,7 @@ let penModel,
   turn = 1,
   points = [0, 0],
   used,
+  hands,
   mode = 'pull',
   skill = '',
   clicks = 0,
@@ -303,6 +304,7 @@ function start(fresh = true) {
   active = round % 2;
   chosen = live(active)[0];
   used = [new Set(), new Set()];
+  hands = Damage.hands();
   phase = 'aim';
   resetInput();
   resetCamera();
@@ -387,6 +389,7 @@ function spawn({
       oil: 0,
       stick: 0,
       life: 1,
+      cracks: 0,
       scale: 1,
       infl: 0,
       mag: p?.magnet || { clip: 1.2, sharpener: 0.4 }[kind] || 0,
@@ -576,7 +579,7 @@ function fracture(o, toward, speed) {
       w: o.w * 0.27,
       h: o.h * 0.45,
       d: o.d * 0.27,
-      mass: o.mass / 9
+      mass: o.mass * o.life / 9
     });
     chip.b.setLinvel(
       vec(o.b.linvel())
@@ -633,12 +636,41 @@ function ignite(o) {
   if (!o.fire && o.side >= 0) burst(pos(o), 8, 2.45);
   o.fire = Math.max(o.fire, o.oil ? 4.4 : 2.9);
 }
+function remaining(o) {
+  return o.life * (o.tofu ? o.cells.length / 9 : 1);
+}
+function broken(o) {
+  return o.retiredDamage ?? Damage.damage(remaining(o), o.cracks);
+}
+function retire(o, dir) {
+  if (o.out || !o.p || !Damage.retired(broken(o))) return false;
+  const v = pos(o), tofu = Damage.tofu(o.p.id);
+  o.retiredDamage = broken(o);
+  const loss = Damage.percent(o.retiredDamage);
+  if (tofu && onDesk(v.x, v.z)) {
+    const radius = 0.86 + 0.9 * Math.sqrt(remaining(o));
+    const patch = zone('curd', v.x, v.z, radius);
+    if (desk.id === 7) patch.mesh.rotation.z = -Math.sign(v.x) * Math.atan(0.08);
+    // Keep existing detached chips moving. On a launch failure, shear off
+    // a few edge cells before the rest collapses onto the desk.
+    if (dir && o.tofu) fracture(o, dir.clone().negate(), 14);
+  }
+  burst(v, 17, 3);
+  particles(v, tofu ? '#fffbe8' : '#ffcc78', 30);
+  sound('hit', 18);
+  note(o.p.name + '　破損 ' + loss + '%でリタイア' + (tofu ? '！ 白い跡で減速' : ''));
+  penalty = 0.68;
+  remove(o);
+  dirty = true;
+  return true;
+}
 function surface(o) {
   const v = pos(o),
     low = v.y - height(v.x) < o.h * 0.6 + 0.16 && v.y > height(v.x) - 0.25;
   let grip = desk.friction,
     k = 0,
     bath = false,
+    curd = false,
     hot = false;
   for (const state of ['wet', 'fire', 'oil', 'heat', 'stick', 'cool'])
     o[state] = Math.max(0, (o[state] || 0) - dt);
@@ -658,6 +690,9 @@ function surface(o) {
         case 'wax':
         case 'egg':
           grip = 0.26;
+          break;
+        case 'curd':
+          curd = true;
           break;
         case 'sand':
           grip = 2.6;
@@ -689,6 +724,12 @@ function surface(o) {
     if (o.stick && !o.wet && !o.oil) {
       grip = 3.4;
       k = 7.2;
+    }
+    if (curd) {
+      grip = Math.max(grip, 3.1);
+      k = Math.max(k, 5.3);
+      if (!o.inCurd && o.p && vec(o.b.linvel()).length() > 0.6)
+        note(o.p.name + '　崩れた豆腐で減速');
     }
     const type = o.wet ? 'water' : o.oil ? 'oil' : o.p?.trail || (o.p?.id === 111 ? 'egg' : '');
     if (
@@ -731,6 +772,7 @@ function surface(o) {
       if (trail.length > 98) dispose(trail.shift().mesh);
     }
   }
+  o.inCurd = curd;
   if (o.fire > 0) {
     if (o.metal) {
       o.heat = 2;
@@ -772,7 +814,7 @@ function surface(o) {
   const damping = (o.sphere ? 0.7 : 0.065) + k + (playTime > 4 ? Math.min(6, (playTime - 4) * 2) : 0);
   o.b.setLinearDamping(damping);
   o.b.setAngularDamping(damping + 1.24);
-  if (low && vec(o.b.linvel()).length() > 0.4 && o.heat) o.b.setLinearDamping(0.031);
+  if (!curd && low && vec(o.b.linvel()).length() > 0.4 && o.heat) o.b.setLinearDamping(0.031);
 }
 function pullAt(o, at, from, power) {
   if (o.fixed || o.anchored) return;
@@ -866,6 +908,7 @@ function step() {
   for (const o of pieces)
     if (!o.out) {
       const v = pos(o);
+      if (retire(o)) continue;
       if (v.y < Math.min(-2.7, height(v.x) - 1.7) || o.life <= 0.06) {
         if (o.side >= 0) {
           burst(v, 11, 3);
@@ -942,19 +985,44 @@ function finish() {
   if (zoom > 1) cameraFit();
   refresh();
 }
-function begin() {
+function begin(power = 0) {
   phase = 'moving';
   quiet = playTime = penalty = 0;
-  if (skill) used[active].add(skill);
+  hands[active] = Damage.handAfter(hands[active], chosen.p, skill, power);
+  if (skill && skill !== 'rest') used[active].add(skill);
   $('tools').hidden = true;
   releaseAll();
   refresh();
+}
+function canUse(key) {
+  return Damage.allowed(hands[active], key) &&
+    (!key || key === 'rest' || (cfg.allow.includes(key) && !used[active].has(key)));
+}
+function restTurn() {
+  if (phase !== 'aim' || !canUse('rest')) return;
+  skill = 'rest';
+  begin();
+}
+function boost() {
+  return skill === 'dash' ? 1.33 : skill === 'pen' ? 1.04 + clicks * 0.145 : 1;
+}
+function forecast(o, power) {
+  return Damage.predict(hands[active], o.p, skill, power, power * boost(), remaining(o), o.cracks);
 }
 function maxSpeed(o) {
   return 25.4 * Math.pow(cfg.scale, 0.47) * Math.pow(o.b.mass(), -0.255);
 }
 function shoot(o, dir, power, point = null, pivot = null) {
-  const v = maxSpeed(o) * power * (skill === 'dash' ? 1.33 : skill === 'pen' ? 1.04 + clicks * 0.145 : 1);
+  if (phase !== 'aim' || o.out || o.side !== active || !canUse(skill) ||
+      !['', 'jump', 'dash', 'pen', 'bolt'].includes(skill) || !Number.isFinite(power) || power <= 0) return false;
+  const next = forecast(o, power);
+  o.cracks = next.cracks;
+  if (Damage.retired(next.damage)) {
+    begin(power);
+    retire(o, dir);
+    return true;
+  }
+  const v = maxSpeed(o) * power * boost();
   const at = vec(o.b.worldCom());
   const aim = dir.clone().multiplyScalar(v);
   if (skill === 'jump') aim.y = 9.25;
@@ -992,7 +1060,8 @@ function shoot(o, dir, power, point = null, pivot = null) {
   }
   sound('launch', v);
   burst(point || at, skill === 'jump' ? 9 : pivot ? 4 : skill === 'pen' ? 7 : 6, 1.64);
-  begin();
+  begin(power);
+  return true;
 }
 function cpu() {
   const enemies = live(0);
@@ -1020,11 +1089,17 @@ function cpu() {
     }
   const err = [0, 0.15, 0.064, 0.017][cfg.ai];
   b.dir.applyAxisAngle(V(0, 1, 0), rand(-err, err));
-  if (b.blocked && cfg.ai > 1 && cfg.allow.includes('jump') && !used[1].has('jump')) skill = 'jump';
+  if (hands[active].locked) {
+    if (canUse('bolt')) skill = 'bolt';
+    else if (canUse('pen')) { skill = 'pen'; clicks = 1; }
+    else return restTurn();
+  } else if (b.blocked && cfg.ai > 1 && canUse('jump')) skill = 'jump';
   const strength = clamp(
     Math.sqrt((b.r + 2) * 31 * chosen.friction * 1.9) / maxSpeed(chosen) + [0, 0.012, 0.107, 0.166][cfg.ai],
     0.33,
     0.982
   );
-  shoot(chosen, b.dir, strength);
+  const safe = skill === 'bolt' ? strength :
+    Damage.safePower(chosen.p, remaining(chosen), chosen.cracks, boost(), strength);
+  shoot(chosen, b.dir, safe);
 }

@@ -91,7 +91,7 @@ function resetCamera() {
 function cameraFit() {
   dirty = true;
   const top = sy <= 500 ? 39 : sx <= 740 ? 161 : 78,
-    bottom = sy <= 500 ? 71 : 107;
+    bottom = sy <= 500 ? 113 : 153;
   center = zoom === 1 ? V() : chosen.out ? center : pos(chosen);
   center.y = 0;
   const dir = V(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
@@ -249,6 +249,9 @@ function selectTrait(id) {
             : '');
   $('traits').textContent =
     p.name + '　重さ ' + p.mass.toFixed(2) + '　反発 ' + p.bounce.toFixed(2) + '　' + desc;
+  const limit = Damage.limits(p.id);
+  if (limit) $('traits').textContent += '　通常打ち ' + Math.round(limit[0] * 100) + '%までひびなし';
+  else if (p.group === 13) $('traits').textContent += '　全力で指＋' + Damage.handAfter(Damage.hands()[0], p, '', 1).pain;
 }
 $('lineup').innerHTML = Array.from(
   { length: 4 },
@@ -269,6 +272,15 @@ $('lineup').innerHTML = Array.from(
       .join('') +
     '</div>'
 ).join('');
+$('ironPair').onclick = () => {
+  $('count').value = '2';
+  $('rule').value = 'all';
+  $('p00').value = $('p10').value = '167';
+  $('p01').value = '11';
+  $('p11').value = '12';
+  $('traits').textContent = '鉄は指に注意。豆腐は強打で崩れ、白い跡に乗った駒は減速します。';
+  settingsInfo();
+};
 $('lineup').onchange = (e) => selectTrait(+e.target.value);
 for (const id of ['count', 'arena', 'opponent', 'rule']) $(id).onchange = settingsInfo;
 const fields = { arena: 'map', size: 'scale', opponent: 'ai', count: 'n', rule: 'rule', goal: 'goal' };
@@ -349,7 +361,17 @@ const tips = {
   carve: '穴の中心から外へ引く',
   bolt: '逆に引いて鉛筆の芯を発射'
 };
+function showDamage() {
+  let next = null;
+  if (human() && drag && !drag.cam) {
+    const shot = action(drag);
+    if (drag.special || skill === 'stick' || shot.dist >= 6)
+      next = forecast(chosen, shotPower(drag));
+  }
+  Condition.show(active, hands[active], broken(chosen), next, human() && !drag, skill, chosen.out);
+}
 function refresh() {
+  showDamage();
   const team = (s) =>
     '<div class="team ' +
     (active === s ? 'turn ' : '') +
@@ -367,24 +389,24 @@ function refresh() {
   $('map').querySelector('span').textContent = desk.name + (cfg.scale !== 1 ? ' ×' + cfg.scale : '');
   const manual = human();
   for (const b of document.querySelectorAll('[data-mode]')) {
-    b.classList.toggle('on', b.dataset.mode === mode && !tips[skill]);
-    b.disabled = !manual;
+    b.classList.toggle('on', b.dataset.mode === mode && !tips[skill] && canUse(skill));
+    b.disabled = !manual || (hands[active].locked && skill !== 'pen');
   }
   $('kit').classList.toggle('on', !!skill || !$('tools').hidden);
-  $('kit').disabled = !manual || !cfg.allow.length;
+  $('kit').disabled = !manual || !cfg.allow.some(canUse);
   $('kit').innerHTML =
-    icon('case') + (skill ? (skill === 'pen' ? 'ノック ×' + clicks : Skills[skill][0]) : '技・道具');
+    icon('case') + (skill && skill !== 'rest' ? (skill === 'pen' ? 'ノック ×' + clicks : Skills[skill][0]) : '技・道具');
   $('tools').innerHTML = cfg.allow
     .map(
       (k) =>
         '<button data-skill="' +
         k +
         '" ' +
-        (used[active].has(k) ? 'disabled' : '') +
+        (!canUse(k) ? 'disabled' : '') +
         ' class="' +
         (skill === k ? 'on' : '') +
         '">' +
-        (used[active].has(k) ? '済　' : '') +
+        (used[active].has(k) ? '済　' : !canUse(k) ? '回復中　' : '') +
         Skills[k][0] +
         '</button>'
     )
@@ -401,16 +423,23 @@ function refresh() {
             : '右ドラッグで視点を回転　・　長押しでスロー'
         : !manual
           ? 'CPU が狙っています'
+          : !canUse(skill)
+            ? (cfg.allow.some(canUse) ? '指を休めるか、技・道具を選ぼう' : '「指を休める」で交代')
           : (tips[skill] || tips[mode]) + (skill === 'pen' ? '　駒をタップで追加ノック' : '');
   $('hint').innerHTML = (manual && !orbit ? '<b>' + (active ? '2P' : '1P') + ' の番</b>' : '') + h;
 }
+$('rest').onclick = () => {
+  if (human() && !modal() && !drag) restTurn();
+};
 $('kit').onclick = () => {
+  releaseAll();
   $('tools').hidden = !$('tools').hidden;
   refresh();
 };
 $('tools').onclick = (e) => {
   const k = e.target.dataset.skill;
-  if (!k || !human() || used[active].has(k)) return;
+  if (!k || !human() || !canUse(k)) return;
+  releaseAll();
   skill = skill === k ? '' : k;
   clicks = skill === 'pen' ? 1 : 0;
   $('tools').hidden = true;
@@ -421,6 +450,7 @@ $('tools').onclick = (e) => {
 };
 for (const b of document.querySelectorAll('[data-mode]'))
   b.onclick = () => {
+    releaseAll();
     mode = b.dataset.mode;
     if (tips[skill]) skill = '';
     orbit = false;
@@ -492,6 +522,7 @@ view.onpointerdown = (e) => {
     refresh();
     return;
   }
+  if (!canUse(skill)) return;
   if (drag && (mode !== 'spin' || drag.cam || skill === 'stick')) return;
   const target = pick(a),
     special = ['oil', 'ruler', 'carve', 'tape'].includes(skill);
@@ -560,6 +591,12 @@ function action(q) {
   aim.y = 0;
   aim.normalize().multiplyScalar(mode === 'hit' && skill !== 'bolt' ? 1 : -1);
   return { power, dist, aim };
+}
+function shotPower(q) {
+  let power = action(q).power;
+  if (mode === 'spin' && !q.special)
+    for (const other of pointers.values()) if (other !== q) power += action(other).power * 0.27;
+  return Math.min(1.3, power);
 }
 function radius(q) {
   return clamp(floorAt(q.b).distanceTo(q.start), 0.72, 2.1);
@@ -634,15 +671,11 @@ view.onpointerup = (e) => {
   if (mode === 'spin' && pointers.size >= 2) {
     const others = [...pointers.values()].filter((v) => v !== q);
     pivot = others.reduce((sum, b) => sum.add(b.point), V()).divideScalar(others.length);
-    powerSpin(q, pivot, others, aim, power);
+    shoot(chosen, aim, shotPower(q), q.point, pivot);
     return;
   }
   shoot(chosen, aim, power, mode === 'pull' ? null : q.point, pivot);
 };
-function powerSpin(q, pivot, others, aim, power) {
-  const k = others.map((v) => action(v).power).reduce((a, b) => a + b, 0);
-  shoot(chosen, aim, Math.min(1.3, power + k * 0.27), q.point, pivot);
-}
 view.onpointercancel = releaseAll;
 addEventListener('blur', releaseAll);
 addEventListener('keydown', (e) => {
@@ -808,8 +841,7 @@ function renderOverlay(delta) {
       else if (o.heat) text += ' 熱';
       else if (o.oil) text += ' 油';
       else if (o.stick) text += ' 粘';
-      if ((o.tofu && o.cells.length < 9) || o.life < 0.99)
-        text += ' ' + Math.round(o.life * (o.tofu ? o.cells.length / 9 : 1) * 100) + '%';
+      if (Damage.percent(broken(o))) text += ' 破損' + Damage.percent(broken(o)) + '%';
       if (p.x >= 0 && p.x < sx && p.y >= 0 && p.y < sy) {
         tag(
           {
@@ -855,7 +887,12 @@ function renderOverlay(delta) {
           stroke([p, q.b], '#ffffffea', 3, [6, 6]);
           tag({ x: p.x, y: p.y - 12 }, '支点', '#1c4556', true);
         }
-        if (dist > 5) {
+        if (dist >= 6 && Damage.retired(forecast(chosen, shotPower(q)).damage)) {
+          stroke([q.a, q.b], '#bf2729', 3, [5, 5]);
+          tag({x:a.x, y:a.y - 10}, Math.round(shotPower(q)*100) + '%　離すと破壊', '#b6292c');
+          continue;
+        }
+        if (dist >= 6) {
           const end = screen(v.clone().addScaledVector(aim, ((1.37 + 4.2 * power) * cfg.scale) / zoom));
           const angle = Math.atan2(end.y - a.y, end.x - a.x);
           const pts = [
@@ -869,7 +906,7 @@ function renderOverlay(delta) {
           stroke([q.a, q.b], '#162838a8', 2, [5, 5]);
           stroke(pts, '#172d3b', 10);
           stroke(pts, '#ffe351', 5.3);
-          tag({ x: end.x, y: end.y - 16 }, Math.round(power * 100) + '%', '#172c41', true);
+          tag({ x: end.x, y: end.y - 16 }, Math.round(shotPower(q) * 100) + '%', '#172c41', true);
         }
         ctx.fillStyle = '#fff';
         ctx.strokeStyle = '#17334b';
@@ -951,6 +988,7 @@ function frame(t) {
       renderer.render(scene, cam);
       dirty = false;
     }
+    showDamage();
     renderOverlay(slow ? delta * 0.26 : delta);
   }
   requestAnimationFrame(frame);
