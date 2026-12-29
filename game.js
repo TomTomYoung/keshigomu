@@ -371,11 +371,9 @@ function handles(){
     for(const h of handles){
       const grip=[...fingers.values()].find(k=>k.i===h.i);
       const end=h.i<2;
-      const u=grip&&end?grip.ex:h.x,v=grip&&end?grip.ey:h.y;
-      if(end&&!grip)line(cx,cy,h.x,h.y,2.2,'#fff9c7a8');
-      if(grip&&end){
-        line(h.x,h.y,u,v,7,ink);line(h.x,h.y,u,v,3,'#ffd53b');
-      }
+      if(grip&&end)continue;
+      const {x:u,y:v}=h;
+      if(end)line(cx,cy,u,v,2.2,'#fff9c7a8');
       if(!end){ctx.save();ctx.setLineDash([3,4]);line(cx,cy,h.x,h.y,2,'#22664c');ctx.restore();}
       Extras.disk(ctx,u,v,end?20:16,grip?'#124d85':end?'#ffda44':'#aff5d8',ink,2.5);
       ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=end?'900 21px sans-serif':'800 11px sans-serif';
@@ -573,8 +571,12 @@ function guide(p) {
     ctx.restore();return;
   }
   const a=angleOnScreen(aim.angle);
+  if(pickKey()==='pen'){
+    ctx.save();ctx.translate(x,y);ctx.rotate(a);Extras.pen(ctx,skill.clicks);ctx.restore();
+  }
+  // Only the CPU and keyboard aim without physical pointer coordinates.
+  if(pointer||fingers.size)return;
   ctx.save();ctx.translate(x,y);ctx.rotate(a);
-  if(pickKey()==="pen")Extras.pen(ctx,skill.clicks);
   const len=94+aim.power*139;
   const pale=aim.power<.06;
   ctx.lineJoin=ctx.lineCap='round';
@@ -604,16 +606,21 @@ function guide(p) {
   ctx.strokeStyle='#fffdf1';ctx.lineWidth=4;ctx.stroke();
   ctx.fillStyle=pale?'#b4bec4':aim.power>.95?'#ff902f':'#ffda3d';ctx.fill();
   ctx.restore();
+}
+function drawGesture(){
+  if(phase!=='ready'||!aim||(!pointer&&!fingers.size)||deploy()||pickKey()==='stick')return;
+  const armed=aim.power>=.06;
+  const danger=armed&&Damage.retired(Physics.forecast(world,{...skill,...aim,i:selected}).damage);
+  ctx.save();
+  ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
   if(pointer){
-    const px=(pointer.x-view.x)/view.s,py=(pointer.y-view.y)/view.s;
-    const ex=(pointer.endX-view.x)/view.s,ey=(pointer.endY-view.y)/view.s;
-    ctx.save();
-    ctx.translate(px,py);ctx.scale(k,k);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo((ex-px)/k,(ey-py)/k);
-    ctx.strokeStyle='#18344ea1';ctx.lineWidth=4;ctx.setLineDash([6,6]);ctx.stroke();
-    ctx.setLineDash([]);ctx.beginPath();ctx.arc((ex-px)/k,(ey-py)/k,10,0,Math.PI*2);
-    ctx.fillStyle='#ffffffda';ctx.fill();ctx.lineWidth=3;ctx.stroke();
-    ctx.restore();
+    DragGuide.draw(ctx,pointer,{x:pointer.endX,y:pointer.endY},pickKey()==='spot',aim.power,armed,danger);
+  }else{
+    for(const f of fingers.values()){
+      if(f.i<2)DragGuide.draw(ctx,f,{x:f.ex,y:f.ey},false,aim.power,armed,danger);
+    }
   }
+  ctx.restore();
 }
 function draw(){
   if(!view||!pair)return;
@@ -660,7 +667,7 @@ function draw(){
     tag(pair[1-turn],1-turn);tag(pair[turn],turn);
   }
   ctx.restore();
-  Camera.markers(ctx,pair,selected);handles();
+  Camera.markers(ctx,pair,selected);handles();drawGesture();
 }
 
 function selectAction(value){

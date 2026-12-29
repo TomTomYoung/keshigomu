@@ -584,12 +584,13 @@ view.onpointermove = (e) => {
     }
   }
 };
+const forwardSwipe = () => mode === 'hit' && skill !== 'bolt';
 function action(q) {
   const dist = Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y),
     power = clamp(dist / Math.min(173, sx * 0.285, sy * 0.26), 0, 1);
   const aim = floorAt(q.b).sub(q.start);
   aim.y = 0;
-  aim.normalize().multiplyScalar(mode === 'hit' && skill !== 'bolt' ? 1 : -1);
+  aim.normalize().multiplyScalar(forwardSwipe() ? 1 : -1);
   return { power, dist, aim };
 }
 function shotPower(q) {
@@ -865,7 +866,7 @@ function renderOverlay(delta) {
     }
   if (drag && !drag.cam) {
     for (const q of pointers.values()) {
-      const { dist, aim, power } = action(q);
+      const { dist } = action(q);
       if (q.special) {
         if (skill === 'oil') stroke(q.path.map(screen), '#3b27578a', px(q.start) * 0.88);
         else if (skill === 'ruler') {
@@ -879,42 +880,23 @@ function renderOverlay(delta) {
       } else if (skill === 'stick') {
         arc(pos(chosen), q.hold * 1.52, '#ffdf43', 6);
       } else {
-        const hit = mode !== 'pull',
-          v = hit ? q.point : pos(chosen),
-          a = screen(v);
         if (q.pivot) {
           const p = screen(q.pivot);
-          stroke([p, q.b], '#ffffffea', 3, [6, 6]);
           tag({ x: p.x, y: p.y - 12 }, '支点', '#1c4556', true);
         }
-        if (dist >= 6 && Damage.retired(forecast(chosen, shotPower(q)).damage)) {
-          stroke([q.a, q.b], '#bf2729', 3, [5, 5]);
-          tag({x:a.x, y:a.y - 10}, Math.round(shotPower(q)*100) + '%　離すと破壊', '#b6292c');
-          continue;
+        const power = shotPower(q), armed = dist >= 6;
+        const danger = armed && Damage.retired(forecast(chosen, power).damage);
+        DragGuide.draw(ctx, q.a, q.b, forwardSwipe(), power, armed, danger);
+        if (armed) {
+          // Offset the label to the side of a vertical swipe and above a horizontal one.
+          const a = (q.a.x + q.b.x) / 2, b = (q.a.y + q.b.y) / 2;
+          const steep = Math.abs(q.a.y - q.b.y) > Math.abs(q.a.x - q.b.x);
+          const offset = danger ? 95 : 46;
+          const x = steep ? a + (a < sx / 2 ? offset : -offset) : a;
+          const y = clamp(b + (steep ? 10 : -20), 36, sy - 12);
+          const label = Math.round(power * 100) + '%' + (danger ? '　離すと破壊' : '');
+          tag({ x, y }, label, danger ? '#b6292c' : '#172c41', !danger);
         }
-        if (dist >= 6) {
-          const end = screen(v.clone().addScaledVector(aim, ((1.37 + 4.2 * power) * cfg.scale) / zoom));
-          const angle = Math.atan2(end.y - a.y, end.x - a.x);
-          const pts = [
-            a,
-            end,
-            ...[-0.58, 0.58].flatMap((t) => [
-              { x: end.x - 17 * Math.cos(angle + t), y: end.y - 17 * Math.sin(angle + t) },
-              end
-            ])
-          ];
-          stroke([q.a, q.b], '#162838a8', 2, [5, 5]);
-          stroke(pts, '#172d3b', 10);
-          stroke(pts, '#ffe351', 5.3);
-          tag({ x: end.x, y: end.y - 16 }, Math.round(shotPower(q) * 100) + '%', '#172c41', true);
-        }
-        ctx.fillStyle = '#fff';
-        ctx.strokeStyle = '#17334b';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(a.x, a.y, 5.6, 0, TAU);
-        ctx.fill();
-        ctx.stroke();
       }
     }
   }
