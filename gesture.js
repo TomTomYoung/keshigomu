@@ -1,12 +1,12 @@
 // Pointer coordinates are CSS pixels. Apply only the canvas pixel ratio here,
 // never the board zoom, orientation, camera projection or capped shot power.
 const DragGuide = (() => {
-  function draw(ctx, start, end, forward, power, armed, danger) {
+  function draw(ctx, start, end, forward, power, armed, danger, contact) {
     const tail = forward ? start : end, tip = forward ? end : start;
     const dx = tip.x - tail.x, dy = tip.y - tail.y;
     const length = Math.hypot(dx, dy);
     const ink = '#152d44';
-    const color = !armed ? '#d1dde6' : danger ? '#ff5047' : power >= 1 ? '#ff9835' : '#ffde43';
+    const color = !armed || contact?.miss ? '#d1dde6' : danger ? '#ff5047' : power >= 1 ? '#ff9835' : '#ffde43';
     ctx.save();
     ctx.setLineDash([]);
     ctx.lineCap = ctx.lineJoin = 'round';
@@ -40,6 +40,17 @@ const DragGuide = (() => {
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = ink;
     ctx.stroke();
+    if (contact?.point) {
+      const { x, y } = contact.point;
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.strokeStyle = contact.miss || danger ? '#ff6054' : '#56ffd8';
+      ctx.lineWidth = 2.7;
+      ctx.stroke();
+    }
     ctx.restore();
   }
   return { draw };

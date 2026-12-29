@@ -129,7 +129,7 @@ function controls(){
 }
 function showDamage(){
   const p=selectedPiece(),key=pickKey(),h=world.hands[turn];
-  const next=phase==='ready'&&aim&&aim.power>=(key==='stick'?.18:.06)?
+  const next=phase==='ready'&&aim&&!aim.miss&&(aim.stroke?.power??aim.power)>=(key==='stick'?.18:.06)?
     Physics.forecast(world,{...skill,...aim,i:selected}):null;
   Condition.show(turn,h,Physics.broken(p),next,phase==='ready'&&!aim,key,p.out);
 }
@@ -141,7 +141,8 @@ function hint(){
   if(showPower){
     const power=Math.round(aim.power*100)+'%';
     let label=pickKey()==='stick'?'密着度':'パワー';
-    if(pickKey()==='spot'){
+    if(aim.miss)label=aim.miss;
+    else if(aim.hit||pickKey()==='spot'){
       const arm=Shape.lever(selectedPiece(),aim.spot,aim.angle);
       label=Math.abs(arm)<2?'直進':arm>0?'右回転 ↷':'左回転 ↶';
     }
@@ -158,14 +159,14 @@ function hint(){
     else if(!Physics.available(world,key))text=config.allowed.some(k=>Physics.available(world,k))?
       '指を休めるか、技・道具を選ぼう':'「指を休める」で交代';
     else if(key==='stick')text='長押しで密着、離して固定';
-    else if(key==='spot')text='駒の打ちたい所から、飛ばす方向へ払う';
+    else if(key==='spot')text='自分の駒を横切るように払う。緑の輪が打点';
     else if(key==='spin')text='黄の端を引いて離す。緑の支点を押さえると強化';
     else if(key==='oil')text='机をなぞって油を引く。火に触れると引火';
     else if(key==='carve')text='空き場所を押して削る。引くと穴が広がる';
     else if(deploy())text=Skills[key][0]+'を空き場所に置いて交代';
     else if(key==='pen')text='ノックで加速！ 引っぱって発射';
     else if(skill)text=actionName(key)+'！ 引っぱって発射';
-    else if(p.model&&config.size===1)text=p.name+'　'+(p.cx||p.cy?'黄の＋が重心　引いて発射':'引っぱって発射');
+    else if(p.model&&config.size===1)text=p.name+'　自分の駒に矢印を重ねて引く';
     else if(p.gel&&p.gel.ruptured)text=p.name+'　黄身が破れて滑りやすい！';
     else if(p.curd){
       const tag=(turn?'赤':'青')+(config.size>1?String(p.slot+1):'');
@@ -208,7 +209,8 @@ function restart(){
   round=0;score=[0,0];view=null;startRound();resize();
 }
 function fire(){
-  if(!aim||aim.power<(pickKey()==='stick'?.18:.06)){cancelAim();return;}
+  if(!aim||(aim.stroke?.power??aim.power)<(pickKey()==='stick'?.18:.06)){cancelAim();return;}
+  if(aim.miss){const reason=aim.miss;cancelAim();notice=reason+'　自分の駒に線を重ねてください';hint();return;}
   const action={...skill,...aim,i:selected};
   if(!Physics.launch(world,action)){
     cancelAim();notice='ここには置けません。空き場所を選ぼう';hint();return;
@@ -347,7 +349,10 @@ function renderPlayer(p,a){
 }
 function handLayout(){
   const p=selectedPiece();
-  return Hands.layout(p,view,point(p.x,p.y),angleOnScreen(p.a));
+  const g=Hands.layout(p,view,point(p.x,p.y),angleOnScreen(p.a));
+  // A strike operates on the actual silhouette, including at overview zoom.
+  if(pickKey()==='spot')Object.assign(g,{cx:g.x,cy:g.y,scale:view.s});
+  return g;
 }
 function handles(){
   if(phase!=='ready'||!shotNames[pickKey()]||panel.open||view.pan)return;
@@ -360,7 +365,7 @@ function handles(){
     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.lineWidth=w;ctx.strokeStyle=col;ctx.stroke();
   }
   if(Math.hypot(cx-x,cy-y)>9){line(x,y,cx,cy,6,ink);line(x,y,cx,cy,2,'white');}
-  if(!aim?.power){
+  if(spin&&!aim?.power){
     ctx.save();ctx.translate(cx,cy);ctx.rotate(a);ctx.scale(scale,scale);
     ctx.shadowBlur=9;ctx.shadowColor='#21334bb0';ctx.shadowOffsetY=4;
     renderPlayer(p,a);ctx.restore();
@@ -380,7 +385,7 @@ function handles(){
       ctx.fillStyle=grip?'white':ink;ctx.fillText(end?(Math.abs(g.S)>.7?'↔':'↕'):'支点',u,v+1);
     }
   }else{
-    const spot=aim?.spot||hoverSpot;
+    const spot=pointer?null:aim?.spot||hoverSpot;
     if(spot){
       const dx=spot.x*g.C-spot.y*g.S,dy=spot.y*g.C+spot.x*g.S;
       targetDot(ctx,center.x+dx*(aim?.power?view.s:scale),center.y+dy*(aim?.power?view.s:scale),1.32);
@@ -417,11 +422,11 @@ function fingerMove(e,up=false){
   return true;
 }
 function piece(p,i){
-  if(p.gel&&aim&&i===selected&&!deploy()&&pickKey()!=='bolt'){
+  if(p.gel&&aim&&!aim.stroke&&i===selected&&!deploy()&&pickKey()!=='bolt'){
     p=Soft.copy(p);
     Soft.load(p,aim.angle,aim.power,aim.spot,pickKey()==='stick');
   }
-  if(p.curd&&aim&&i===selected&&!deploy()&&pickKey()!=='bolt'){
+  if(p.curd&&aim&&!aim.stroke&&i===selected&&!deploy()&&pickKey()!=='bolt'){
     p=Curd.copy(p);
     if(pickKey()==='stick')Curd.squeeze(p,aim.power,aim.spot);
     else Curd.pullBack(p,aim.angle,aim.power);
@@ -433,7 +438,7 @@ function piece(p,i){
   const hole=world.stage.holes.some(h=>Physics.distance(h,p)<h.r);
   const v=hole?pos:point(p.x+p.vx*.115*f,p.y+p.vy*.115*f);
   const a=angleOnScreen(p.a);
-  const lift=p.jump?Math.sin(Math.PI*p.jump/.31)*65:aim&&selected===i&&!deploy()&&key!=='stick'?3+aim.power*4:0;
+  const lift=p.jump?Math.sin(Math.PI*p.jump/.31)*65:aim&&!aim.stroke&&selected===i&&!deploy()&&key!=='stick'?3+aim.power*4:0;
   ctx.save();ctx.translate(v.x,v.y+(hole?0:130*f*f)-lift);
   ctx.globalAlpha=1-f*f;ctx.rotate(a+f*(p.spin*.16+1));
   const scale=hole?1-f:1-.58*f;
@@ -609,12 +614,14 @@ function guide(p) {
 }
 function drawGesture(){
   if(phase!=='ready'||!aim||(!pointer&&!fingers.size)||deploy()||pickKey()==='stick')return;
-  const armed=aim.power>=.06;
-  const danger=armed&&Damage.retired(Physics.forecast(world,{...skill,...aim,i:selected}).damage);
+  const armed=(aim.stroke?.power??aim.power)>=.06;
+  const danger=armed&&!aim.miss&&Damage.retired(Physics.forecast(world,{...skill,...aim,i:selected}).damage);
   ctx.save();
   ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
   if(pointer){
-    DragGuide.draw(ctx,pointer,{x:pointer.endX,y:pointer.endY},pickKey()==='spot',aim.power,armed,danger);
+    const u=aim.hit&&point(aim.hit.x,aim.hit.y);
+    const contact={miss:aim.miss,point:u&&{x:view.x+u.x*view.s,y:view.y+u.y*view.s}};
+    DragGuide.draw(ctx,pointer,{x:pointer.endX,y:pointer.endY},pickKey()==='spot',aim.power,armed,danger,contact);
   }else{
     for(const f of fingers.values()){
       if(f.i<2)DragGuide.draw(ctx,f,{x:f.ex,y:f.ey},false,aim.power,armed,danger);
@@ -687,7 +694,19 @@ function pull(e){
     const dir=pickKey()==='spot'?-1:1;
     const dx=(pointer.x-e.clientX)*dir,dy=(pointer.y-e.clientY)*dir;
     pointer.endX=e.clientX;pointer.endY=e.clientY;
-    aim={spot:pointer.spot,angle:Math.atan2(dy,dx)+(view.tall?Math.PI/2:0),power:clamp(Math.hypot(dx,dy)/view.pull,0,1)};
+    const power=clamp(Math.hypot(dx,dy)/view.pull,0,1);
+    if(pickKey()==='bolt'){
+      aim={angle:Math.atan2(dy,dx)+(view.tall?Math.PI/2:0),power};
+    }else{
+      const end=fromEvent(e),[a,b]=dir<0?[pointer.at,end]:[end,pointer.at];
+      const stroke={a,b,power};
+      const hit=Segment.sweep(world,a,b,power);
+      if(hit&&!hit.blocked){
+        selected=hit.i;aim={...hit,stroke};
+      }else{
+        aim={power:0,stroke,hit:hit?.hit,miss:hit?'手前に物体':'空振り'};
+      }
+    }
   }
   hint();
 }
@@ -711,21 +730,18 @@ field.addEventListener('pointerdown',e=>{
   if(direct&&fingerDown(e))return;
   if(fingers.size)return;
   const at=fromEvent(e),key=pickKey();
-  let spot=key==='spot'?Hands.spot(handLayout(),selectedPiece(),e.clientX,e.clientY,Shape):null;
-  if(!deploy()&&!spot){
+  let spot=null;
+  if(!deploy()){
     const i=under(at);
-    if(i!==-1&&pair[i].side!==turn){notice=(turn?'赤':'青')+'の駒を選んでください';hint();return;}
-    if(i!==-1&&i!==selected){
-      selected=i;hoverSpot=null;aim=null;
-      if(shotNames[key]){hint();return;}
-    }
-    if(shotNames[key]){notice=key==='spin'?'駒の黄色い端を引いて離す':'駒の上から飛ばす方向へ払う';hint();return;}
+    if(i!==-1&&pair[i].side===turn){selected=i;hoverSpot=null;aim=null;}
+    if(key==='spin'){notice='駒の黄色い端を引いて離す';hint();return;}
+    if((key==='stick'||key==='bolt')&&i!==-1&&pair[i].side!==turn){notice='自分の駒を選んでください';hint();return;}
   }
   const {x,y,w,h}=view.box,pad=Math.min(80*view.s,22);
   if(!spot&&(e.clientX<x-pad||e.clientX>x+w+pad||e.clientY<y-pad||e.clientY>y+h+pad))return;
   field.setPointerCapture(e.pointerId);
   const p=selectedPiece();
-  if(!spot&&(p.curd||p.gel)&&Physics.distance(at,p)<Math.hypot(p.hx,p.hy))spot=Curd.local(p,at.x,at.y);
+  if(key==='stick'&&(p.curd||p.gel)&&Physics.distance(at,p)<Math.hypot(p.hx,p.hy))spot=Curd.local(p,at.x,at.y);
   pointer={id:e.pointerId,x:e.clientX,y:e.clientY,start:time,spot,at};pull(e);
 });
 field.addEventListener('pointermove',e=>{

@@ -78,7 +78,7 @@ const BattleFX=(()=>{
         case 'jump':emit('stomp',p,258,.43,null,'sand',9);break;
         case 'dash':case 'bolt':emit('jet',p,305*size,.37,dir,'hot',18);break;
         case 'pen':emit('azure',p,241*size,.33,dir-.73,'blue',14);break;
-        default:emit('flash',p,227*size,.25,dir,side,8);
+        default:emit('flash',a.hit||p,227*size,.25,dir,side,8);
       }
       const target=m.bolt||p;
       if(target.vx||target.vy)tracks.set(target,track(target,a.key));

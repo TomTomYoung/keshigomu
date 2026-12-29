@@ -88,7 +88,9 @@ function resetCamera() {
   orbit = false;
   cameraFit();
 }
+let cameraRevision = 0;
 function cameraFit() {
+  cameraRevision++;
   dirty = true;
   const top = sy <= 500 ? 39 : sx <= 740 ? 161 : 78,
     bottom = sy <= 500 ? 113 : 153;
@@ -351,8 +353,8 @@ function showResult() {
   $('result').showModal();
 }
 const tips = {
-  pull: '飛ばしたい方向と逆に引いて離す',
-  hit: '駒の角や側面に触れ、飛ばす方向にはじく',
+  pull: '自分の駒に線を重ね、飛ばす方向と逆に引く',
+  hit: '自分の駒を横切るように払う。緑の輪が打点',
   spin: '駒の片端を引いて離す。反対の端が支点',
   stick: '駒を長押しして机に固定する',
   ruler: '空いた場所でドラッグして定規を置く',
@@ -365,10 +367,12 @@ function showDamage() {
   let next = null;
   if (human() && drag && !drag.cam) {
     const shot = action(drag);
-    if (drag.special || skill === 'stick' || shot.dist >= 6)
-      next = forecast(chosen, shotPower(drag));
+    if (!shot.miss && (drag.special || skill === 'stick' || shot.dist >= 6))
+      next = forecast(shot.hit?.o || chosen, shotPower(drag, shot));
   }
-  Condition.show(active, hands[active], broken(chosen), next, human() && !drag, skill, chosen.out);
+  const preview = drag?.strike?.hit?.o;
+  const target = preview?.side === active ? preview : chosen;
+  Condition.show(active, hands[active], broken(target), next, human() && !drag, skill, target.out);
 }
 function refresh() {
   showDamage();
@@ -523,6 +527,11 @@ view.onpointerdown = (e) => {
     return;
   }
   if (!canUse(skill)) return;
+  // A miss belongs to the previous stroke, even on an immediate retry.
+  if (noteTime > 0 && /^(空振り|手前に物体)/.test($('toast').textContent)) {
+    noteTime = 0;
+    $('toast').style.opacity = 0;
+  }
   if (drag && (mode !== 'spin' || drag.cam || skill === 'stick')) return;
   const target = pick(a),
     special = ['oil', 'ruler', 'carve', 'tape'].includes(skill);
@@ -530,7 +539,7 @@ view.onpointerdown = (e) => {
     chosen = target.o;
     refresh();
   }
-  if (!special && !target && (mode !== 'pull' || skill === 'stick') && skill !== 'bolt') {
+  if (!special && !target && (mode === 'spin' || skill === 'stick') && skill !== 'bolt') {
     note('自分の駒に触れてください');
     return;
   }
@@ -588,13 +597,22 @@ const forwardSwipe = () => mode === 'hit' && skill !== 'bolt';
 function action(q) {
   const dist = Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y),
     power = clamp(dist / Math.min(173, sx * 0.285, sy * 0.26), 0, 1);
+  if (dist >= 6 && !q.special && mode !== 'spin' && Damage.hitsBody(skill)) {
+    if (q.lastB === q.b && q.revision === cameraRevision) return q.strike;
+    q.revision = cameraRevision;
+    const hit = strokeHit(q.a, q.b, forwardSwipe());
+    const miss = !hit ? '空振り' : hit.o.side !== active ? '手前に物体' : '';
+    q.lastB = q.b;
+    return q.strike = { dist, hit, miss, power: miss ? 0 : power * hit.gain, aim: hit?.dir || V() };
+  }
+  q.strike = null;
   const aim = floorAt(q.b).sub(q.start);
   aim.y = 0;
   aim.normalize().multiplyScalar(forwardSwipe() ? 1 : -1);
   return { power, dist, aim };
 }
-function shotPower(q) {
-  let power = action(q).power;
+function shotPower(q, shot = action(q)) {
+  let power = shot.power;
   if (mode === 'spin' && !q.special)
     for (const other of pointers.values()) if (other !== q) power += action(other).power * 0.27;
   return Math.min(1.3, power);
@@ -650,7 +668,7 @@ view.onpointerup = (e) => {
   const q = pointers.get(e.pointerId);
   if (!q || !human()) return;
   q.b = pack(e);
-  const { dist, power, aim } = action(q);
+  const { dist, power, aim, miss, hit } = action(q);
   if (q.special) {
     releaseAll();
     placeTool(q);
@@ -666,6 +684,17 @@ view.onpointerup = (e) => {
     drag = pointers.values().next().value || null;
     if (zoom > 1) cameraFit();
     refresh();
+    return;
+  }
+  if (miss) {
+    releaseAll();
+    refresh();
+    note(miss + '　自分の駒に線を重ねてください');
+    return;
+  }
+  if (hit) {
+    chosen = hit.o;
+    shoot(chosen, aim, power, hit.point, null, true);
     return;
   }
   let pivot = q.pivot;
@@ -866,7 +895,8 @@ function renderOverlay(delta) {
     }
   if (drag && !drag.cam) {
     for (const q of pointers.values()) {
-      const { dist } = action(q);
+      const shot = action(q);
+      const { dist, hit, miss } = shot;
       if (q.special) {
         if (skill === 'oil') stroke(q.path.map(screen), '#3b27578a', px(q.start) * 0.88);
         else if (skill === 'ruler') {
@@ -884,9 +914,9 @@ function renderOverlay(delta) {
           const p = screen(q.pivot);
           tag({ x: p.x, y: p.y - 12 }, '支点', '#1c4556', true);
         }
-        const power = shotPower(q), armed = dist >= 6;
-        const danger = armed && Damage.retired(forecast(chosen, power).damage);
-        DragGuide.draw(ctx, q.a, q.b, forwardSwipe(), power, armed, danger);
+        const power = shotPower(q, shot), armed = dist >= 6;
+        const danger = armed && !miss && Damage.retired(forecast(hit?.o || chosen, power).damage);
+        DragGuide.draw(ctx, q.a, q.b, forwardSwipe(), power, armed, danger, {miss, point:hit?.pixel});
         if (armed) {
           // Offset the label to the side of a vertical swipe and above a horizontal one.
           const a = (q.a.x + q.b.x) / 2, b = (q.a.y + q.b.y) / 2;
@@ -894,8 +924,8 @@ function renderOverlay(delta) {
           const offset = danger ? 95 : 46;
           const x = steep ? a + (a < sx / 2 ? offset : -offset) : a;
           const y = clamp(b + (steep ? 10 : -20), 36, sy - 12);
-          const label = Math.round(power * 100) + '%' + (danger ? '　離すと破壊' : '');
-          tag({ x, y }, label, danger ? '#b6292c' : '#172c41', !danger);
+          const label = miss || Math.round(power * 100) + '%' + (danger ? '　離すと破壊' : '');
+          tag({ x, y }, label, danger ? '#b6292c' : miss ? '#475a69' : '#172c41', !danger);
         }
       }
     }
@@ -952,11 +982,11 @@ function frame(t) {
         begin();
       }
     } else if ((endTime -= delta) <= 0) showResult();
-    if (human() && skill === 'pen' && drag && !drag.cam) {
+    if (human() && skill === 'pen' && drag && !drag.cam && !action(drag).miss) {
       const dir = action(drag).aim;
       if (dir.lengthSq() < 0.1) dir.set(active ? -1 : 1, 0, 0);
       penModel.visible = true;
-      penModel.position.copy(drag.point).addScaledVector(dir, mode === 'pull' ? -chosen.w * 0.54 : -0.11);
+      penModel.position.copy(action(drag).hit?.point || drag.point).addScaledVector(dir, -0.11);
       penModel.position.y += 0.08;
       penModel.rotation.order = 'YXZ';
       penModel.rotation.set(0, -Math.atan2(dir.z, dir.x), -0.19);

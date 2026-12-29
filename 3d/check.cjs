@@ -68,9 +68,10 @@ async function checkPreview(browser) {
   assert.equal(await game.locator('[data-skill="jump"]').count(), 0);
   assert.equal(await game.locator('[data-skill="pen"]').isVisible(), true);
   await tap('#kit');
-  await page.mouse.move(195, 430);
+  const center = await game.evaluate(() => screen(pos(chosen)));
+  await page.mouse.move(center.x, center.y);
   await page.mouse.down();
-  await page.mouse.move(194, 458);
+  await page.mouse.move(center.x, center.y + 18);
   await page.mouse.up();
   await game.waitForFunction(() => turn === 2 && active === 1 && human());
   await tap('#setup');
@@ -119,9 +120,23 @@ async function checkPreview(browser) {
         a = [e.clientX, e.clientY];
       });
     });
+    // This line ends in empty space. It must not launch a remote piece.
     await page.mouse.down();
     await page.mouse.move(396, 351, { steps: 4 });
     await page.mouse.up();
+    assert.deepEqual(await run(() => [phase, turn, hands[0].pain, chosen.b.linvel().x]),
+      ['aim', 1, 0, 0]);
+    const [head, tail] = await run(() => {
+      const p = pos(chosen), d = pos(live(1)[0]).sub(p);
+      d.y = 0;
+      return [screen(p), screen(p.clone().addScaledVector(d.normalize(), -3.9))];
+    });
+    await page.mouse.move(head.x, head.y);
+    await run(() => { pathLength = 0; });
+    await page.mouse.down();
+    await page.mouse.move(tail.x, tail.y, { steps: 4 });
+    await page.mouse.up();
+    console.log("Launch",await run(() => [phase, hands[0].pain, chosen.b.linvel(), chosen.b.angvel()]));
     console.log('First shot, CSS px', await run(() => pathLength));
     const initial = await run(() => {
       while (phase === 'moving') step();
@@ -208,6 +223,33 @@ async function checkPreview(browser) {
         remove(o);
       }
       report.players = Roster.list.length;
+      cfg.map = 0;
+      cfg.n = 1;
+      cfg.ids = [[0],[0]];
+      // Both endpoints are outside the box. Verify actual post-contact body velocities.
+      const hits = [];
+      for (const off of [0, -0.34, 0.34]) {
+        start();
+        const at = pos(chosen);
+        const local = x => screen(V(x, 0, off * chosen.d).applyQuaternion(rot(chosen)).add(at));
+        check(!strokeHit(local(-2.1), local(-2.8), false), 'no infinite extension');
+        check(!strokeHit(local(2.8), local(2.1), false), 'past the body');
+        const hit = strokeHit(local(2.1), local(-2.1), false);
+        check(hit?.o === chosen && hit.t > 0 && hit.t < 1, 'swept contact');
+        check(hit.point.distanceTo(at) > chosen.w * 0.45, 'actual surface');
+        shoot(chosen, hit.dir, 0.44 * hit.gain, hit.point, null, true);
+        hits.push([vec(chosen.b.linvel()).length(), chosen.b.angvel().y]);
+      }
+      check(Math.abs(hits[0][1]) < 1e-3 && hits[1][1] * hits[2][1] < 0, 'signed torque');
+      check(hits[0][0] > hits[1][0] && hits[0][0] > hits[2][0], 'energy shared with spin');
+      report.strokes = hits;
+      start();
+      const p0 = pos(chosen);
+      const posOn = (x,z) => screen(p0.clone().add(V(x,0,z)));
+      const h = strokeHit(posOn(0,0), posOn(2,0), true);
+      check(h?.o === chosen && h.point.y > p0.y && h.t < 1e-4, 'top-face swipe');
+      const block = spawn({kind:'ruler',x:p0.x-2.8,z:p0.z,yaw:PI/2,w:2,d:0.4});
+      check(strokeHit(posOn(0,0), posOn(-4.5,0), false)?.o === block, 'intercepted by ruler');
       cfg.map = 0;
       cfg.ai = 0;
       cfg.ids = [[0], [11]];

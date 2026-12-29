@@ -1012,7 +1012,7 @@ function forecast(o, power) {
 function maxSpeed(o) {
   return 25.4 * Math.pow(cfg.scale, 0.47) * Math.pow(o.b.mass(), -0.255);
 }
-function shoot(o, dir, power, point = null, pivot = null) {
+function shoot(o, dir, power, point = null, pivot = null, contact = false) {
   if (phase !== 'aim' || o.out || o.side !== active || !canUse(skill) ||
       !['', 'jump', 'dash', 'pen', 'bolt'].includes(skill) || !Number.isFinite(power) || power <= 0) return false;
   const next = forecast(o, power);
@@ -1043,6 +1043,7 @@ function shoot(o, dir, power, point = null, pivot = null) {
     let lever = point ? point.clone().sub(at) : V();
     if (pivot) lever = at.clone().sub(pivot).multiplyScalar(1.62);
     if (!point && !pivot && o.p?.cx) lever = pos(o).sub(at);
+    if (contact) aim.multiplyScalar(impactScale(o.b, lever, dir));
     const impulse = aim.clone().multiplyScalar(o.b.mass());
     o.b.applyImpulseAtPoint(impulse, at.clone().add(lever), true);
     pulse(o, aim);

@@ -1,6 +1,7 @@
 // World distances are independent of display scale and orientation.
 const Physics = (() => {
   'use strict';
+  const segment=typeof module==='undefined'?Segment:require('./segment');
   const damage=typeof module==='undefined'?Damage:require('./damage');
   const magnet=typeof module==='undefined'?Magnet:require('./magnet');
   const tofu=typeof module==='undefined'?Curd:require('./curd');
@@ -409,10 +410,19 @@ const Physics = (() => {
   }
   // A single validated move is shared by the AI, pointer and keyboard.
   function launch(m,action){
+    // Resolve the finite stroke again on the live board. A preview is not
+    // authority to launch a different piece or hit through a blocker.
+    if(action.stroke){
+      const {a,b,power}=action.stroke;
+      if(!a||!b||!(power>=.06&&power<=1)||!damage.hitsBody(action.key)||action.key==='spin')return false;
+      const result=segment.sweep(m,a,b,power);
+      if(!result||result.blocked||result.i!==action.i)return false;
+      action={...action,...result};
+    }
     const {i,key='normal',angle=0,power=1}=action,p=m.pieces[i];
     if(!p||p.out||p.side!==m.turn||!available(m,key)||m.moving)return false;
     if(!Number.isFinite(angle)||!Number.isFinite(power)||power<0||power>1)return false;
-    if(key==='spot'){
+    if(key==='spot'&&!action.stroke){
       const at=action.spot;
       if(!at||!Number.isFinite(at.x)||!Number.isFinite(at.y))return false;
       const hit=geom.spot(p,at.x,at.y);
@@ -443,12 +453,12 @@ const Physics = (() => {
       shoot(p,angle,power);
       // Offset impulses split the same energy budget between translation
       // and rotation. The signed lever is zero on a line through the mass centre.
-      if(key==='spot'||(key==='normal'&&(p.cx||p.cy))){
-        const at=key==='spot'?action.spot:{x:-p.cx,y:-p.cy};
+      if(action.stroke||key==='spot'||(key==='normal'&&(p.cx||p.cy))){
+        const at=action.stroke||key==='spot'?action.spot:{x:-p.cx,y:-p.cy};
         const r=geom.lever(p,at,angle),k=1/Math.sqrt(1+r*r*p.mass/p.inertia);
         p.vx*=k;p.vy*=k;
         p.spin=clamp(Math.hypot(p.vx,p.vy)*r*p.mass/p.inertia,-30,30);
-        p.curve=.018+.012*p.soft;
+        p.curve=action.stroke?0:.018+.012*p.soft;
       }
       const factor=boost(key,action.clicks);
       if(key==='jump')p.jump=.18+.12*power;
@@ -461,6 +471,7 @@ const Physics = (() => {
         p.curve=.019+.015*p.soft;
       }
       p.vx*=factor;p.vy*=factor;
+      if(action.stroke)p.spin*=factor;
       if(p.gel)soft.excite(p,angle,power*factor,action.spot);
       else tofu.kick(p,angle,power*factor);
     }

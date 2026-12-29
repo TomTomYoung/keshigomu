@@ -23,6 +23,7 @@ async function check(browser, file, flat) {
     }
     const draw = DragGuide.draw;
     DragGuide.draw = (ctx, ...args) => {
+      window.contact = args[6];
       const vertices = [];
       const ratio = ctx.canvas.width / innerWidth;
       for (const method of ['moveTo', 'lineTo']) {
@@ -66,6 +67,13 @@ async function check(browser, file, flat) {
   await frame();
   const center = [576, 360];
   await drag(center, [465, 423]);
+  assert.ok(await page.evaluate(() => !!window.contact.miss));
+  await page.mouse.up();
+  await frame();
+  assert.match(await page.locator('#condition').innerText(), /指ダメージ 0/);
+  assert.match(await page.locator(flat ? '#hint' : '#toast').innerText(), /空振り|手前に物体/);
+  await drag(center, [465, 423]);
+  if (!flat) assert.equal(await page.locator('#toast').evaluate(el => el.style.opacity), '0');
   await page.mouse.move(802, 284);
   await expectArrow([802, 284], center);
   await cancel(center);
@@ -79,6 +87,10 @@ async function check(browser, file, flat) {
       return [Math.round(p.x), Math.round(p.y)];
     }, [flat, spin]);
     await drag(a, spin ? [a[0] - 16, a[1] + 85] : [a[0] + 106, a[1] - 46], !spin);
+    if (!spin) {
+      const contact = await page.evaluate(() => window.contact);
+      assert.ok(!contact.miss && Math.hypot(contact.point.x - a[0], contact.point.y - a[1]) < 1);
+    }
     await cancel(a);
   }
   await page.locator(flat ? '#methods [value=normal]' : '[data-mode=pull]').click();
@@ -96,8 +108,25 @@ async function check(browser, file, flat) {
   await touch('touchStart', [{ x: 189, y: 436 }]);
   await touch('touchMove', [{ x: 211, y: 570 }]);
   await expectArrow([211, 570], [189, 436]);
+  await touch('touchCancel', []);
+  assert.deepEqual(await frame(), []);
+  await page.locator(flat ? '#methods [value=spot]' : '[data-mode=hit]').click();
+  await frame();
+  const at = await page.evaluate(flat => flat ? { x: hand.x, y: hand.y } : screen(pos(chosen)), flat);
+  await page.locator(flat ? '#methods [value=normal]' : '[data-mode=pull]').click();
+  await frame();
+  // The finger starts and ends outside. Contact must be found between events.
+  const x = Math.round(at.x), y = Math.round(at.y);
+  const head = { x, y: y - 53 }, tail = { x, y: y + 91 };
+  await touch('touchStart', [head]);
+  await touch('touchMove', [tail]);
+  await expectArrow([x, tail.y], [x, head.y]);
+  const contact = await page.evaluate(() => window.contact);
+  assert.ok(!contact.miss && contact.point.y > head.y && contact.point.y < tail.y, JSON.stringify(contact));
+  assert.match(await page.locator('#condition').innerText(), /指ダメージ 0→/);
   await touch('touchEnd', []);
   assert.deepEqual(await frame(), []);
+  assert.match(await page.locator('#condition').innerText(), /指ダメージ [1-9]/);
   assert.deepEqual(errors, []);
   await page.close();
   console.log(file, 'OK');
