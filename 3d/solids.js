@@ -4,7 +4,7 @@ const PlayerSolids = (()=>{
  const T=THREE,pi=Math.PI,tau=pi*2,{sin,cos,sqrt,abs,pow}=Math;
  const V=(...p)=>new T.Vector3(...p),loop=(n,f)=>Array.from({length:n},(_,i)=>f(i,i*tau/n));
  function build(p,side=0,cells=[]){
-  const id=p.id,[W,H,D,profile]=Sections[id],root=new T.Group();
+  const id=p.id,[W,H,D,profile]=p.section||Sections[id],root=new T.Group();
   root.name=p.name;
   let g=root,serial=0,seed=3691*id+17;
   const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -159,6 +159,75 @@ const PlayerSolids = (()=>{
       }
     }
     g=root;
+  }else if(p.sushi){
+    const {base,boat,roll,name:n,family:f}=p.sushi, nori='#17332c', rice='#fff9e8', top=wet(base);
+    const roe=/いくら|とびこ|つぶっこ|筋子/.test(n);
+    const mound=(color,count,y,sz)=>{
+      loop(count,(k,a)=>{
+        const rad=sqrt((k+.4)/count),angle=a*count*.382;
+        ell(wet(color),sz,sz*(roe?.94:.7),sz,.405*rad*cos(angle),y+.092*(1-rad*rad),.38*rad*sin(angle),10)
+      });
+    };
+    let y=.39;
+    if(roll||f==='hand'){
+      cyl(/ロール/.test(n)?rice:nori,f==='hand'?.13:.5,.9,0,0,0,.5);
+      cyl(rice,.45,.045,0,.452);
+      cyl(base,.244,.056,0,.465);
+      for(const s of [-1,1])box(s===1?green:gold,.127,.085,.205,s*.18,.477,.068*s,.027).rotation.y=.38;
+      if(/納豆/.test(n))seeds('#9c5123',13,.16,.51,.058);
+      y=.513;
+    }else if(boat||f==='inari'){
+      cyl(f==='inari'?'#c6731d':nori,.485,.775,0,-.05,0,.5);
+      cyl(rice,.445,.102,0,.31);ell(top,.895,.195,.897,0,.366,0);
+      if(roe||/コーン|納豆|うに/.test(n))mound(base,roe?36:24,.414,roe?.145:.169);
+      else if(f!=='inari')mound(base,14,.39,.21);
+      if(/きゅうり|いくら|うに|かにみそ/.test(n)){
+        for(let k=0;k<2;k++){
+          const z=.11-.21*k;
+          const m=cyl('#477f2a',.182,.062,-.29+k*.045,.492,z);m.rotation.z=.93;
+          cyl('#bddd73',.155,.066,m.position.x,m.position.y,z).rotation.z=.93;
+        }
+      }
+      y=.565;
+    }else{
+      box(rice,.87,.57,.94,0,-.18,0,.21);
+      for(const s of [-1,1])for(let k=0;k<8;k++)
+        ell(k%2?milk:ivory,.084,.12,.056,(k-3.5)*.094,-.27+rnd()*.22,.449*s,8).rotation.z=1.5*rnd();
+      if(f==='ebi'){
+        for(let i=0;i<5;i++){
+          const x=-.385+.153*i;
+          ell(i%2?wet('#ffac82'):top,.32,.42-.036*i,.98-.081*i,x,.17,0);
+          ell(milk,.067,.399-.036*i,.94-.081*i,x-.031,.19,0);
+        }
+        for(const s of [-1,1])ell('#ec522c',.28,.11,.24,.47,.24,.115*s).rotation.y=-s*.68;
+      }else if(f==='egg'||f==='burger'){
+        box(top,.994,.45,1,0,.24,0,.12);
+        box(nori,.168,.967,1.021,0,0,0,.108);
+        y=.487;
+      }else{
+        const cooked=/炙り|焦がし|焼き|ステーキ/.test(n);
+        const skin=box(top,1,.312,1,0,.215,0,.148);
+        const pos=skin.geometry.attributes.position;
+        for(let i=0;i<pos.count;i++)pos.setY(i,pos.getY(i)-.60*pos.getX(i)**2);
+        skin.geometry.computeVertexNormals();
+        for(let k=-2;k<=2;k++){
+          const path=[-.405,0,.405].map(z=>{const x=k*.137+z*.13-abs(z)*.075;return [x,.369-.6*x*x,z]});
+          tube(cooked?'#9c481a':f==='eel'?'#ffb848':milk,f==='salmon'?.021:.011,path);
+        }
+        if(f==='octo')loop(5,k=>ell(ivory,.102,.082,.11,(k-2)*.132,.28,.466));
+        if(f==='fried'||/天$|フライ/.test(n))seeds('#e3972a',24,.276,.376,.057);
+        if(f==='blue')tube('#345c77',.056,[[-.4,.25,-.19],[0,.35,-.25],[.4,.25,-.21]]);
+      }
+    }
+    if(/アボカド|大葉|バジル/.test(n))for(let i=-1;i<=1;i++)
+      ell(i%2?green:leaf,.255,.129,.71,i*.155,y+.029,0).rotation.y=.44;
+    if(/チーズ/.test(n))box('#ffc54a',.62,.077,.66,0,y+.036,0,.035).rotation.y=.27;
+    if(/マヨ|ソース|たれ|醤油/.test(n))tube(/マヨ/.test(n)?ivory:brown,.027,loop(9,i=>[(i-4)*.085,y+.09,i%2?.277:-.277]));
+    if(/ねぎ|たたき|オクラ|ねぎとろ|山わさび/.test(n))seeds(green,13,.216,y+.084,.047);
+    if(/オニオン/.test(n))for(let k=0;k<4;k++)
+      tube('#fff6ef',.022,[[-.26,y+.097,k*.09-.196],[0,y+.148,k*.095-.155],[.31,y+.07,k*.096-.126]]);
+    if(/ゆず|レモン/.test(n))ell('#ffe930',.33,.14,.21,.06,y+.074,.04).rotation.z=-.35;
+    if(/ごま|ガーリック|ラー油|麻辣|ペッパー/.test(n))seeds(/ごま/.test(n)?ivory:red,13,.28,y+.055,.027);
   }else switch(id){
     case 1: prism(milk,[[-.5,.46],[.08,-.48],[.5,.46]],.94,0,.065);seeds('#efdfbf',12,.16,.476,.017);break;
     case 2:case 49:case 50:case 51:{

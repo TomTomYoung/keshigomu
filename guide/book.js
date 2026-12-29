@@ -5,7 +5,7 @@ const PlayerGuide = (() => {
   const byId = id => list[id];
   const no = id => String(id+1).padStart(3,'0');
   const tints = ['#f9e9c7','#f6e8d8','#ffe4ce','#d6ecec','#ffdfdf','#f7e7cc','#ffe5be',
-    '#e0efce','#c6eee6','#fce4da','#e1e3fa','#d5eaf9','#f7ddeb','#dee5f3','#d9ece1'];
+    '#e0efce','#c6eee6','#fce4da','#e1e3fa','#d5eaf9','#f7ddeb','#dee5f3','#d9ece1','#ffead1'];
   const paths = {
     search:'M17 17l5 5M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0',
     star:'M12 2l3.1 6.2 6.9 1-5 4.9 1.2 6.9-6.2-3.3L5.8 21 7 14.1l-5-4.9 6.9-1Z',
@@ -18,7 +18,9 @@ const PlayerGuide = (() => {
   };
   const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${paths[name]}"/></svg>`;
   const brand = '<svg aria-hidden="true" viewBox="0 0 50 50" stroke="#102b40" stroke-width="2.5"><path fill="#d0e3e5" d="M5 17l6-6h34v23l-6 6H5z"/><path fill="#fff" d="M5 17h34v23H5z"/><path fill="#ffe172" d="M13 17l6-6h20l-6 6z"/><path fill="#1864ab" d="M13 17h20v23H13z"/><path stroke="white" d="M18 25h10m-10 6h6"/></svg>';
-  const portrait = id => `<i aria-hidden="true" class="photo" style="background-position:${(id%14)*100/13}% ${Math.floor(id/14)*100/12}%"></i>`;
+  const portrait = id => byId(id).sushi
+    ? `<i aria-hidden="true" class="photo" style="background: url('${Sushi.url(byId(id).sushi.i)}') center/contain no-repeat"></i>`
+    : `<i aria-hidden="true" class="photo" style="background-position:${(id%14)*100/13}% ${Math.floor(id/14)*100/12}%"></i>`;
   const option = (value,label) => `<option value="${value}">${label}</option>`;
   const normalize = s => s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96))
     .replace(/消し/g,'けし').replace(/豆腐/g,'とうふ').replace(/磁石/g,'じしゃく').replace(/蓋/g,'ふた')
@@ -64,6 +66,10 @@ const PlayerGuide = (() => {
     return p.r?'丸い縁で少し外側をかすめると、相手を斜めに押せます。':'支点スピンで角を振り、横にいる相手を狙いましょう。';
   }
   function describe(p,d) {
+    if(p.sushi){
+      const r=p.sushi;
+      return Sushi.groups[r.category]+'・'+r.tag+'。'+(d===2?'シャリが衝撃で変形します。':'立体の外形で当たり方が変わります。')+'　参考　'+[...r.stores].map(k=>Sushi.shops[k]).join('・')
+    }
     const k=kind(p,d), h=EraserTrials[p.id][1];
     if (!p.id) return '重さも滑りも基準になる一枚。まっすぐ押すなら中央、回転をかけるなら端を狙いましょう。';
     if (k==='tofu') return d===2
@@ -181,13 +187,21 @@ const PlayerGuide = (() => {
       detail();
       if(!mobile.matches)$(`[data-id="${current}"]`)?.scrollIntoView({block:'nearest'});
     }
+    const thumbs=new IntersectionObserver(rows=>{
+      for(const {isIntersecting,target} of rows)if(isIntersecting){
+        target.style.background='url("'+Sushi.url(+target.dataset.recipe)+'") center/contain no-repeat';
+        thumbs.unobserve(target)
+      }
+    },{root:grid,rootMargin:'140px'});
     function renderList(reset=false,selectFirst=false) {
+      thumbs.disconnect();
       const needle=normalize(search.value.trim()), g=+group.value, sort=+order.value;
       show=first.filter(id=>{
         const p=byId(id);
         if(!is(p,filter) || (g!==-1&&p.group!==g)) return false;
         if(!needle) return true;
         if(/^#?\d+$/.test(needle))return (id+1)===Number(needle.replace('#','')) || normalize(p.name).includes(needle);
+        if(p.sushi&&Sushi.matches(p.sushi,search.value))return true;
         const terms=[p.name,groups[p.group],p.trait||'',aliases[id]||'',...Object.keys(labels).slice(2).filter(k=>is(p,k)).map(k=>labels[k])];
         return terms.some(t=>normalize(t).includes(needle));
       });
@@ -204,9 +218,10 @@ const PlayerGuide = (() => {
         const p=byId(id);
         const badge=sort>1?(['重さ ','反発 ','滑り ','進 ','押 '][f]+scores[id][f].toFixed(f===1||f===2?0:2)):'#'+no(id);
         return `<button class="tile" data-id="${id}" aria-label="${p.name}" aria-pressed="${current===id}" style="--tint:${tints[p.group]}">
-          <span class="field"><span class="mini num">${badge}</span>${favorites.has(id)?`<span class="star">${icon('star')}</span>`:''}${portrait(id)}${pin===id?'<span class="pinned">比較元</span>':''}</span>
+          <span class="field"><span class="mini num">${badge}</span>${favorites.has(id)?`<span class="star">${icon('star')}</span>`:''}${p.sushi?'<i aria-hidden="true" class="photo" style="background:none" data-recipe="'+p.sushi.i+'"></i>':portrait(id)}${pin===id?'<span class="pinned">比較元</span>':''}</span>
           <span class="name">${p.name}</span></button>`;
       }).join('')||`<div class="empty"><strong>${filter==='fav'&&!favorites.size?'選手の詳細で星を押すと、ここに登録されます。':'条件に合う選手がいません。'}</strong><button class="outline" data-action="clear">全選手に戻る</button></div>`;
+      grid.querySelectorAll('[data-recipe]').forEach(el=>thumbs.observe(el));
       if(reset)grid.scrollTop=0;
     }
     function detail(keepPosition=false) {
@@ -224,7 +239,7 @@ const PlayerGuide = (() => {
       bio.innerHTML=`
         <div class="stage" style="--tint:${tints[p.group]}">
           ${portrait(current)}
-          ${typeof InspectPlayer==='undefined'?'':'<button class="inspect" data-action="inspect">'+icon('cube')+'立体・図面</button>'}
+          ${typeof InspectPlayer==='undefined'?'':'<button class="inspect" data-action="inspect">'+icon('cube')+(p.sushi?'立体を見る':'立体・図面')+'</button>'}
           <div class="stamp"><b>#${no(current)}</b></div>
           <button data-action="favorite" class="fav" aria-label="お気に入り" aria-pressed="${fav}">${icon('star')}</button>
         </div>

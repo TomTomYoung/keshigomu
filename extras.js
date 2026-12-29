@@ -124,6 +124,11 @@ const Extras=(()=>{
     c.scale(k,k);stage(c,s,true);
   }
   function food(c,id,x,y,w,h){
+    const r=Roster.list[id]?.sushi;
+    if(r){
+      const k=r.roll?1.21:1.08,l=r.boat||r.roll?1.25:1.33;
+      c.drawImage(Sushi.icon(r.i),x-k*w/2,y-l*h/2,k*w,l*h);return;
+    }
     const atlas=document.getElementById('atlas');
     if(!atlas.naturalWidth)return;
     const cell=atlas.naturalWidth/14;

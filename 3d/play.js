@@ -202,7 +202,7 @@ const rosterHTML =
   '<optgroup label="おすすめ">' +
   Roster.featured.map((id) => asOption(id, Roster.list[id].name)).join('') +
   '</optgroup>' +
-  [11, 12, 13, 14, 8, 0, 1, 2, 3, 4, 5, 6, 7, 9, 10]
+  [15, 11, 12, 13, 14, 8, 0, 1, 2, 3, 4, 5, 6, 7, 9, 10]
     .map(
       (i) =>
         '<optgroup label="' +
@@ -287,6 +287,26 @@ $('lineup').onchange = (e) => selectTrait(+e.target.value);
 for (const id of ['count', 'arena', 'opponent', 'rule']) $(id).onchange = settingsInfo;
 const fields = { arena: 'map', size: 'scale', opponent: 'ai', count: 'n', rule: 'rule', goal: 'goal' };
 let bookPlace = 0;
+const sushiPick=document.createElement('button');
+sushiPick.type='button';
+sushiPick.id='pickSushi';
+sushiPick.textContent='寿司を選ぶ　447種';
+sushiPick.style.cssText='width:100%;min-height:36px;font-size:15px;background:#ffdcaa;color:#773023;border:1px solid #d6a970;box-shadow:none;margin:0 0 6px';
+$('ironPair').after(sushiPick);
+sushiPick.onclick=()=>{
+  const count=+$('count').value;
+  const targets=[0,1].flatMap(s=>Array.from({length:count},(_,i)=>{
+    const el=$('p'+s+i),p=Roster.list[+el.value];
+    return {label:(s?'赤':'青')+(i+1)+'番　'+p.name,el,place:s*4+i,i:p.sushi?.i};
+  }));
+  Sushi.pick({targets,place:Math.max(0,targets.findIndex(t=>t.place===bookPlace)),caption:'両軍を寿司にする',
+    choose(r,t){bookPlace=t.place;t.el.value=Roster.sushiStart+r.i;selectTrait(+t.el.value);settingsInfo()},
+    preset(rs){
+      for(const t of targets)t.el.value=Roster.sushiStart+rs[(t.place%4)*2+(t.place>>2)].i;
+      bookPlace=0;selectTrait(+$('p00').value);settingsInfo()
+    }
+  })
+};
 $('lineup').addEventListener('focusin', e => {
   if (/^p[01][0-3]$/.test(e.target.id)) bookPlace = +e.target.id[1]*4 + +e.target.id[2];
 });

@@ -7,6 +7,19 @@ const Menu=(()=>{
   const rubbers=[Art.eraser(0),Art.eraser(1)];
   let form,side,slot;
   function init(){
+    const sushi=document.createElement('button');
+    sushi.id='pickSushi';sushi.textContent='寿司 447';sushi.style.cssText='background:#ffddaa;color:#773023;padding:0 2px';
+    $('openBook').before(sushi);
+    const style=document.createElement('style');
+    style.textContent='#panel:not([data-page=settings]) #pickSushi{display:none}#panel[data-page=settings] .actions button{min-width:0;padding:0 2px}#panel[data-page=settings] .actions{gap:5px}#entries .pick span,.slot span{overflow:hidden;text-overflow:ellipsis}#entries .pick span{font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.12}';
+    document.head.append(style);
+    sushi.onclick=()=>{
+      const targets=form.sides.flatMap((team,s)=>team.slice(0,form.size).map((id,j)=>({label:(s?'赤':'青')+(j+1)+'番　'+Roster.list[id].name,s,j,i:Roster.list[id].sushi?.i})));
+      Sushi.pick({targets,place:side*form.size+Math.min(form.size-1,slot),caption:'両軍を寿司にする',
+        choose(r,t){side=t.s;slot=t.j;form.sides[side][slot]=Roster.sushiStart+r.i;tab('fighters')},
+        preset(rs){for(const t of targets)form.sides[t.s][t.j]=Roster.sushiStart+rs[t.j*2+t.s].i;tab('match')}
+      })
+    };
     $('spans').innerHTML=Board.sizes.map(n=>'<button value="'+n+'">'+n+'倍</button>').join('');
     $('stages').innerHTML=Arenas.map(a=>'<button value="'+a.id+'"><canvas></canvas>'+a.name+'</button>').join('');
     $('group').innerHTML=['おすすめ','全選手',...Roster.groups].map((n,i)=>'<option value="'+(i-2)+'">'+n+'</option>').join('');
@@ -24,6 +37,12 @@ const Menu=(()=>{
   function icon(id,who=0){
     return '<canvas width="120" height="120" data-pic="'+id+'" data-side="'+who+'" class="thumbPic"></canvas>';
   }
+  const iconLoader=new IntersectionObserver(rows=>{
+    for(const {isIntersecting,target} of rows)if(isIntersecting){
+      target.getContext('2d').drawImage(Sushi.icon(+target.dataset.recipe),0,0,120,120);
+      iconLoader.unobserve(target)
+    }
+  },{root:$('entries'),rootMargin:'110px'});
   function paintIcons(){
     document.querySelectorAll('canvas[data-pic]').forEach(el=>{
       if(!el.offsetWidth)return;
@@ -39,7 +58,8 @@ const Menu=(()=>{
       }else if(['slime','pudding','strand','egg','konjac'].includes(Soft.kind(id))){
         c.save();c.translate(60,63);c.scale(.91,.91);c.rotate(-.13);
         GelArt.draw(c,Soft.init({...Roster.list[id],inertia:1}),-.13);c.restore();
-      }else if(id)Extras.food(c,id,60,60,120,120);
+      }else if(Roster.list[id].sushi)c.drawImage(Sushi.icon(Roster.list[id].sushi.i),0,0,120,120);
+      else if(id)Extras.food(c,id,60,60,120,120);
       else c.drawImage(rubbers[el.dataset.side],0,26,120,68);
     });
   }
@@ -142,8 +162,11 @@ const Menu=(()=>{
   function entries(){
     const text=$('search').value.trim(),group=Number($('group').value);
     const pool=group===-2&&!text?Roster.featured.map(id=>Roster.list[id]):Roster.list;
-    const show=pool.filter(p=>(group<0||p.group===group)&&p.name.includes(text));
-    $('entries').innerHTML=show.map(p=>'<button class="pick" value="'+p.id+'" title="'+p.name+'">'+icon(p.id,side)+'<span>'+p.name+'</span></button>').join('')||'<p>該当する選手がいません。</p>';
+    const show=pool.filter(p=>(group<0||p.group===group)&&(p.sushi?Sushi.matches(p.sushi,text):p.name.includes(text)));
+    iconLoader.disconnect();
+    const thumb=p=>p.sushi?'<canvas width="120" height="120" class="thumbPic" data-recipe="'+p.sushi.i+'"></canvas>':icon(p.id,side);
+    $('entries').innerHTML=show.map(p=>'<button class="pick" value="'+p.id+'" title="'+p.name+'">'+thumb(p)+'<span>'+p.name+'</span></button>').join('')||'<p>該当する選手がいません。</p>';
+    $('entries').querySelectorAll('[data-recipe]').forEach(el=>iconLoader.observe(el));
     mark('entries',form.sides[side][slot]);$('entries').scrollTop=0;paintIcons();
   }
   $('search').oninput=$('group').onchange=entries;
