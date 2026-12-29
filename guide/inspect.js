@@ -101,7 +101,7 @@ const InspectPlayer=(()=>{
         const w=canvas.clientWidth,h=canvas.clientHeight;
         if(!h||!w||!model)return;
         const scale=Math.min(devicePixelRatio||1,2,renderer?2:820/Math.max(w,h));
-        const dim=Sections[id].slice(0,3);
+        const dim=(Roster.list[id].section||Sections[id]).slice(0,3);
         const radius=Math.hypot(...dim)*.5/20,sz=radius*1.075/zoom;
         if(renderer){
           const sw=sz*Math.max(1,w/h),sh=sz*Math.max(1,h/w);
@@ -128,7 +128,7 @@ const InspectPlayer=(()=>{
     function show(){
       canvas.hidden=mode==='sheet';sheet.hidden=mode==='model';$('.orient').hidden=canvas.hidden;
       for(const a of panel.querySelectorAll('.modes button'))a.setAttribute('aria-pressed',a.dataset.key===mode);
-      const [w,h,d]=Sections[id];
+      const [w,h,d]=(Roster.list[id].section||Sections[id]);
       $('.specs').textContent=`幅 ${w} × 高さ ${h} × 奥行 ${d} mm　｜　${mode==='model'?'ドラッグで回転':'図面を押すと拡大・縮小'}`;
       redraw();
     }
@@ -136,10 +136,13 @@ const InspectPlayer=(()=>{
       dispose();id=next;
       const p=Roster.list[id],ticket=++rev;
       $('.header strong').textContent=number(p)+'　'+p.name;
+      if(p.sushi)mode='model';
+      for(const key of ['cad','sheet'])panel.querySelector('[data-key='+key+']').hidden=!!p.sushi;
       model=PlayerSolids.build(p);parts=PlayerGLB.extract(model);pivot.add(model);
       turn('default');sheet.classList.remove('enlarged');data=null;
       sheet.textContent='図面を読み込み中…';show();
       const cad=$('[data-key=cad]');cad.disabled=true;
+      if(p.sushi)return;
       try{
         const info=await drawing(p);
         if(rev!==ticket)return;

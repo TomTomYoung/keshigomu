@@ -343,13 +343,13 @@ function spawn({
   mass
 }) {
   const id = p?.id,
-    round = (p?.r && Sections[id][0] === Sections[id][2]) || ['bumper', 'roll', 'cap'].includes(kind),
+    round = (p?.r && (p.section||Sections[id])[0] === (p.section||Sections[id])[2]) || ['bumper', 'roll', 'cap'].includes(kind),
     sphere = id === 162 || (id >= 134 && id <= 145);
   const tofu = id === 8 || (id >= 11 && id <= 16) || (id >= 21 && id <= 25),
     pud = id >= 84 && id <= 89,
     gel = pud || [2, 53, 58, 111, 116].includes(id) || p?.model === 'rubber';
   if (p) {
-    [w,h,d] = Sections[id].slice(0,3).map(mm => mm / 20);
+    [w,h,d] = (p.section||Sections[id]).slice(0,3).map(mm => mm / 20);
     mass = p.mass;
   } else {
     h = h || props[kind][0];
@@ -420,13 +420,19 @@ function spawn({
     o.cols.push(a);
     return a;
   }
-  const organic = p && !tofu && !sphere && !gel && id>0 && id<148;
+  const organic = p && !tofu && !sphere && !gel && id>0 && (id<148 || p.sushi);
   if (organic) {
     const solid = toy(o);
     // Use supporting vertices of the rendered surface. Holes and very small recesses
     // remain visual details within the convex envelope. Keep original points for burning.
     o.support = PlayerSolids.support(solid);
-    collider(R.ColliderDesc.convexHull(o.support));
+    // Smooth the small ridges of the rice grains at the desk contact. Keep the outside dimensions.
+    if(p.sushi){
+      const border=.024;
+      const span=[w,h,d];
+      o.support=o.support.map((v,i)=>v*(1-2*border/span[i%3]));
+      collider(R.ColliderDesc.roundConvexHull(o.support,border));
+    }else collider(R.ColliderDesc.convexHull(o.support));
   } else if (tofu) {
     for (let ix = -1; ix <= 1; ix++)
       for (let iz = -1; iz <= 1; iz++) {
@@ -788,7 +794,8 @@ function surface(o) {
           a.setHalfExtents(V(o.w / 6, o.h / 2, o.d / 6).multiplyScalar(o.scale));
           a.setTranslationWrtParent(V(cell.x, 0, cell.z).multiplyScalar(o.scale));
         } else if (o.support) {
-          a.setShape(R.ColliderDesc.convexHull(o.support.map(v=>v*o.scale)).shape);
+          const points=o.support.map(v=>v*o.scale);
+          a.setShape((o.p?.sushi?R.ColliderDesc.roundConvexHull(points,.024*o.scale):R.ColliderDesc.convexHull(points)).shape);
         } else if (o.hulls) {
           const coords = o.hulls[o.cols.indexOf(a)]
             .flatMap(([x, z]) => [x, -o.h / 2, z, x, o.h / 2, z])

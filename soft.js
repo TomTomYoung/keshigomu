@@ -35,6 +35,8 @@ const Soft=(()=>{
   };
   family('ball',[162,163,164]);
   family('rigid',[148,149,150,151,152,153,154,155,156,157,158,159,160,161,165,166,167,168,169,170,171,172,173,174,175,176,177,178]);
+  const roster=typeof module==='undefined'?Roster:require('./roster');
+  family('paste',roster.list.filter(p=>p.sushi).map(p=>p.id));
   function kind(id){return tofu.level(id)?'tofu':map.get(id);}
   function node(x,y){return {x,y,u:x,v:y,vx:0,vy:0,remaining:1};}
   function init(p){

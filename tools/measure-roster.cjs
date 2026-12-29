@@ -12,6 +12,7 @@ const sheet=({dim})=>{
  const ctx=output.getContext('2d',{willReadFrequently:true});
  ctx.imageSmoothingQuality='high';
  function paste(c,id) {
+ if(Roster.list[id].sushi)return; // Menu portraits are rendered from the recipes.
  const x=id%columns*tile,y=Math.floor(id/columns)*tile;
  const p=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data;
  let x0=c.width,y0=c.height,x1=0,y1=0;
@@ -82,7 +83,7 @@ function three(){
  world.createCollider(R.ColliderDesc.cuboid(W/2,.28,D/2).setTranslation(0,-.28,0).setFriction(.55).setRestitution(.017).setRestitutionCombineRule(R.CoefficientCombineRule.Min),f);
  const len=Roster.list[0].hx*2*U;
  const a=spawn({p,x:0,z:0,side:0,num:0}),b=spawn({p:Roster.list[0],x:len*2,z:withTarget?0:48,side:1,num:0});
- if(!withTarget)portrait(a);
+ if(!withTarget&&!p.sushi)portrait(a);
  chosen=a;phase='aim';active=0;turn=1;skill='';hands=Damage.hands();
  shoot(a,V(1,0,0),.6);
  let ticks=0;while(phase==='moving'&&ticks++<1000)step();
